@@ -42,6 +42,10 @@ function psb_placeholder_keys() {
 		// Services.
 		'design'                => 'طراحی و نقشه‌کشی',
 		'cnc'                   => 'برش و خم CNC ورق',
+		'fabrication'           => 'برش، خم و جوشکاری بدنه',
+		'pretreat'              => 'چربی‌گیری و رنگ پودری',
+		'paintlab'              => 'آزمایشگاه رنگ',
+		'assembly'              => 'مونتاژ و سیم‌کشی تابلو',
 		'coating'               => 'رنگ پودری الکترواستاتیک',
 		'lab'                   => 'آزمایشگاه و آزمون',
 		'installation'          => 'نصب و راه‌اندازی',
@@ -175,6 +179,14 @@ function psb_placeholder_equipment_map() {
 /** Service keywords (title / slug), in priority order. */
 function psb_placeholder_service_map() {
 	return array(
+		// Production steps (2026-11-29): one illustration per step; before the generic words below.
+		'مونتاژ'       => 'assembly',
+		'سیم کشی'      => 'assembly',
+		'تست رنگ'      => 'paintlab',
+		'آزمایشگاه رنگ' => 'paintlab',
+		'جوشکاری'      => 'fabrication',
+		'خمکاری'       => 'fabrication',
+		'چربی گیری'    => 'pretreat',
 		'باس داکت'     => 'busduct',
 		'باسداکت'      => 'busduct',
 		'شینه'         => 'busduct',
