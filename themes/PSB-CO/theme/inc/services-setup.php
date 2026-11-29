@@ -100,7 +100,7 @@ add_action(
  *   to before the first <h2>, right after the intro.
  * Live only; versioned by psb_services_content; report in psb_services_content_report.
  */
-const PSB_SERVICES_CONTENT_VERSION = 1;
+const PSB_SERVICES_CONTENT_VERSION = 2; // v2 (2026-11-29): step texts add welding/grinding, pretreatment and oven curing, final test.
 
 /** Old (decoded) slug => service ID. */
 function psb_services_old_slugs() {
@@ -135,11 +135,11 @@ function psb_services_chain_html() {
 	};
 	return "\n<p>ساخت هر تابلو در کارخانه پارس سوئیچ بورد شش مرحله دارد و همه آن‌ها زیر یک سقف انجام می‌شود:</p>\n<ol>\n"
 		. '<li><strong>' . $l( 1892, 'طراحی مکانیکال و الکتریکال تابلو برق' ) . ':</strong> تهیه نقشه‌های قدرت، فرمان و جانمایی بر اساس نقشه تک‌خطی و مشخصات فنی کارفرما، محاسبات اتصال کوتاه و حرارتی با نرم‌افزارهای EPLAN، E-CODIAL، ABB DOCWin، AutoCAD و SolidWorks.</li>' . "\n"
-		. '<li><strong>' . $l( 1413, 'فلزکاری' ) . ':</strong> برش، پانچ و خم ورق بدنه با ماشین‌آلات CNC شامل قیچی، پرس بریک و پرس پانچ CNC ساخت آمادا ژاپن.</li>' . "\n"
-		. '<li><strong>' . $l( 1412, 'رنگ' ) . ':</strong> چربی‌گیری، فسفاته و رنگ پودری الکترواستاتیک بدنه با ضخامت حداقل ۶۰ تا ۸۰ میکرون.</li>' . "\n"
-		. '<li><strong>' . $l( 1411, 'آزمایشگاه رنگ' ) . ':</strong> کنترل آماده‌سازی و کیفیت رنگ: چسبندگی، خمش، سختی، ضخامت و مه‌نمکی.</li>' . "\n"
-		. '<li><strong>' . $l( 1893, 'مونتاژ بدنه و قطعات (سیم‌کشی و شینه‌کشی)' ) . ':</strong> نصب تجهیزات، ساخت شینه مسی با دستگاه‌های هیدرولیک NOVO PRESS (تا ۲۰۰ × ۲۰ میلی‌متر) و سیم‌کشی و شماره‌گذاری مطابق نقشه‌ها.</li>' . "\n"
-		. '<li><strong>' . $l( 1302, 'آزمایشگاه برق' ) . ':</strong> آزمون روتین و آزمون پذیرش کارخانه‌ای (FAT) هر تابلو پیش از تحویل، با امکان حضور نماینده خریدار و تحویل تست‌شیت امضاشده.</li>' . "\n"
+		. '<li><strong>' . $l( 1413, 'برش، خمکاری و جوشکاری بدنه' ) . ':</strong> برش و پانچ ورق با ماشین‌آلات CNC آمادا ژاپن (قیچی، پرس‌برک و پانچ)، شکل‌دهی با پرس‌برک، جوشکاری آرگون، CO₂ و نقطه‌جوش، سنگ‌زنی و پلیسه‌گیری لبه‌ها.</li>' . "\n"
+		. '<li><strong>' . $l( 1412, 'چربی‌گیری و رنگ پودری' ) . ':</strong> آماده‌سازی سطح ورق با چربی‌گیری، فسفاته و آبکشی، رنگ پودری الکترواستاتیک با سیستم Gema سوئیس و پخت در کوره با کنترل دما و زمان؛ ضخامت رنگ حداقل ۶۰ تا ۸۰ میکرون.</li>' . "\n"
+		. '<li><strong>' . $l( 1411, 'آزمایشگاه رنگ' ) . ':</strong> تیتراسیون حمام‌های آماده‌سازی و کنترل کیفیت رنگ: چسبندگی، خمش، ضربه، سختی، ضخامت و مه‌نمکی.</li>' . "\n"
+		. '<li><strong>' . $l( 1893, 'مونتاژ، شینه‌کشی و سیم‌کشی' ) . ':</strong> نصب تجهیزات، ساخت شینه مسی با دستگاه‌های هیدرولیک NOVO PRESS (تا ۲۰۰ × ۲۰ میلی‌متر) و سیم‌کشی و شماره‌گذاری مطابق نقشه‌ها.</li>' . "\n"
+		. '<li><strong>' . $l( 1302, 'آزمایشگاه برق و تست نهایی' ) . ':</strong> کنترل کیفیت، آزمون روتین و آزمون پذیرش کارخانه‌ای (FAT) هر تابلو پیش از تحویل، با امکان حضور نماینده خریدار و تحویل تست‌شیت امضاشده.</li>' . "\n"
 		. "</ol>\n<p>پس از تحویل:</p>\n<ul>\n"
 		. '<li><strong>ارسال:</strong> ارسال تابلوها به همه شهرهای کشور، با بسته‌بندی مناسب حمل.</li>' . "\n"
 		. '<li><strong>' . $l( 1894, 'نصب و راه‌اندازی' ) . ':</strong> در صورت نیاز کارفرما، نصب و راه‌اندازی تابلوها در محل پروژه توسط کارشناسان شرکت.</li>' . "\n"
@@ -205,4 +205,155 @@ add_action(
 		delete_transient( 'psb_services_content_lock' );
 	},
 	100
+);
+
+/*
+ * One-time (2026-11-29): the six production steps (home page repeater «روند تولید», home_flow) get the
+ * new copy: titles and texts aligned with the shop-floor sequence (cut/bend/weld/grind → degrease/
+ * phosphate/powder/oven → assembly & wiring → final test). Only rows whose title is still one of the
+ * 2026-11-27 defaults are replaced (the manager's own edits stay); «match» follows the new service titles.
+ * Live only; versioned by psb_flow_copy.
+ */
+const PSB_FLOW_COPY_VERSION = 1;
+
+add_action(
+	'init',
+	function () {
+		if ( wp_doing_ajax() || wp_doing_cron() || 'psb.co.ir' !== strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) ) {
+			return;
+		}
+		if ( (int) get_option( 'psb_flow_copy' ) >= PSB_FLOW_COPY_VERSION || get_transient( 'psb_flow_copy_lock' ) ) {
+			return;
+		}
+		if ( ! function_exists( 'update_field' ) || ! function_exists( 'psb_pf_rows' ) || ! function_exists( 'psb_pf_registry' ) ) {
+			return;
+		}
+		set_transient( 'psb_flow_copy_lock', 1, 120 );
+		$front = (int) get_option( 'page_on_front' );
+		$new   = array_values( (array) ( psb_pf_registry()['home_flow'] ?? array() ) );
+		$old   = array( 'طراحی مکانیکال و الکتریکال تابلو برق', 'فلزکاری', 'رنگ', 'آزمایشگاه رنگ', 'مونتاژ بدنه و قطعات', 'آزمایشگاه برق' );
+		$rows  = $front ? psb_pf_rows( 'home_flow', $front ) : array();
+		$n     = 0;
+		if ( $rows && 6 === count( $new ) && metadata_exists( 'post', $front, 'home_flow' ) ) {
+			foreach ( $rows as &$row ) {
+				$i = array_search( trim( (string) ( $row['title'] ?? '' ) ), $old, true );
+				if ( false === $i ) {
+					continue;
+				}
+				$row['title']  = $new[ $i ]['title'];
+				$row['text']   = $new[ $i ]['text'];
+				$row['points'] = $new[ $i ]['points'];
+				$row['match']  = $new[ $i ]['match'];
+				++$n;
+			}
+			unset( $row );
+			if ( $n ) {
+				update_field( 'field_psbpf_home_flow', $rows, $front );
+			}
+		}
+		update_option( 'psb_flow_copy_report', array( 'front' => $front, 'rows' => count( $rows ), 'updated' => $n ), false );
+		update_option( 'psb_flow_copy', PSB_FLOW_COPY_VERSION, false );
+		if ( has_action( 'cache_enabler_clear_complete_cache' ) ) {
+			do_action( 'cache_enabler_clear_complete_cache' );
+		}
+		delete_transient( 'psb_flow_copy_lock' );
+	},
+	101
+);
+
+/*
+ * One-time (2026-11-29): the service posts follow the same step names everywhere (H1, cards, menus, flow).
+ * - Titles of 1413 / 1412 / 1893 / 1302 (slugs and Rank Math SEO titles are kept).
+ * - Card / menu description (services_description) of 1413 / 1412 / 1302.
+ * - 1413 body: welding and grinding in the machines list and the body-making process.
+ * - Menu items that point at these services with their own label get the new short label.
+ * Live only; versioned by psb_services_align; report in psb_services_align_report.
+ */
+const PSB_SERVICES_ALIGN_VERSION = 1;
+
+/** Service ID => title, short menu label, description. */
+function psb_services_align_map() {
+	return array(
+		1413 => array( 'برش، خمکاری و جوشکاری بدنه تابلو برق', 'برش، خم و جوشکاری بدنه (CNC)', 'برش، پانچ و خم‌کاری ورق با ماشین‌آلات CNC آمادا ژاپن، جوشکاری و سنگ‌زنی بدنه تابلوها' ),
+		1412 => array( 'چربی‌گیری و رنگ پودری الکترواستاتیک', 'چربی‌گیری و رنگ پودری', 'چربی‌گیری، فسفاته و رنگ پودری الکترواستاتیک بدنه تابلوها با سیستم Gema و پخت در کوره؛ ضخامت رنگ حداقل ۶۰ تا ۸۰ میکرون' ),
+		1893 => array( 'مونتاژ، شینه‌کشی و سیم‌کشی تابلو برق', 'مونتاژ، شینه‌کشی و سیم‌کشی', '' ),
+		1302 => array( 'آزمایشگاه برق و تست نهایی تابلو', 'آزمایشگاه برق و تست نهایی', 'کنترل کیفیت، آزمون روتین و تست نهایی هر تابلو پیش از تحویل، با امکان حضور نماینده خریدار و تحویل تست‌شیت امضاشده' ),
+	);
+}
+
+/** 1413 body: exact phrase => replacement (each applied once, skipped when already done). */
+function psb_services_align_1413() {
+	return array(
+		'<li>برش، پانچ و خم‌کاری قطعات و ساخت و مونتاژ بدنه تابلوها طبق نقشه.</li>' => '<li>برش، پانچ و خم‌کاری قطعات و ساخت بدنه تابلوها طبق نقشه.</li>' . "\n" . '<li>جوشکاری و اتصال مستحکم بدنه و قطعات با جوش آرگون، CO2 و نقطه‌جوش.</li>',
+		'<li>رفع نقاط نوک‌تیز و برنده (پلیسه‌گیری) برای ایمنی و آماده‌سازی سطح.</li>' => '<li>سنگ‌زنی محل جوش‌ها و رفع نقاط نوک‌تیز و برنده (پلیسه‌گیری) برای ایمنی و آماده‌سازی سطح.</li>',
+		'<li><strong>پرس پانچ CNC آمادا:</strong> ایجاد سوراخ‌ها، شیارها و برش‌های داخلی ورق بر اساس نقشه.</li>' => '<li><strong>پرس پانچ CNC آمادا:</strong> ایجاد سوراخ‌ها، شیارها و برش‌های داخلی ورق بر اساس نقشه.</li>' . "\n" . '<li><strong>تجهیزات جوشکاری:</strong> جوش آرگون، CO2، نقطه‌جوش ورق تا ۴ میلی‌متر و جوش گل‌میخ تا M16 برای اتصال مستحکم بدنه.</li>',
+		'>خط رنگ پودری الکترواستاتیک</a>' => '>چربی‌گیری و رنگ پودری الکترواستاتیک</a>',
+	);
+}
+
+add_action(
+	'init',
+	function () {
+		if ( wp_doing_ajax() || wp_doing_cron() || 'psb.co.ir' !== strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) ) {
+			return;
+		}
+		if ( (int) get_option( 'psb_services_content' ) < PSB_SERVICES_CONTENT_VERSION ) {
+			return; // the services page list first (it links these posts).
+		}
+		if ( (int) get_option( 'psb_services_align' ) >= PSB_SERVICES_ALIGN_VERSION || get_transient( 'psb_services_align_lock' ) ) {
+			return;
+		}
+		set_transient( 'psb_services_align_lock', 1, 120 );
+		$report = array();
+		kses_remove_filters();
+		foreach ( psb_services_align_map() as $id => $c ) {
+			list( $title, $label, $desc ) = $c;
+			$post = get_post( $id );
+			if ( ! $post || 'services' !== $post->post_type ) {
+				$report[ $id ] = 'missing';
+				continue;
+			}
+			$update = array( 'ID' => $id );
+			if ( $post->post_title !== $title ) {
+				$update['post_title'] = $title;
+			}
+			if ( 1413 === $id ) {
+				$html = $post->post_content;
+				foreach ( psb_services_align_1413() as $from => $to ) {
+					if ( false === strpos( $html, $to ) ) {
+						$html = preg_replace( '#' . preg_quote( $from, '#' ) . '#u', str_replace( array( '\\', '$' ), array( '\\\\', '\\$' ), $to ), $html, 1 );
+					}
+				}
+				if ( $html !== $post->post_content ) {
+					$update['post_content'] = $html;
+				}
+			}
+			$done = count( $update ) > 1 ? wp_update_post( wp_slash( $update ), true ) : 0;
+			if ( $desc && function_exists( 'update_field' ) ) {
+				update_field( 'services_description', $desc, $id );
+			}
+			// Menu items pointing at this service that carry their own label.
+			$items = get_posts( array( 'post_type' => 'nav_menu_item', 'post_status' => 'any', 'numberposts' => 50, 'fields' => 'ids', 'meta_query' => array( array( 'key' => '_menu_item_object_id', 'value' => (string) $id ), array( 'key' => '_menu_item_object', 'value' => 'services' ) ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+			$menus = 0;
+			foreach ( $items as $item_id ) {
+				$t = (string) get_post_field( 'post_title', $item_id );
+				if ( '' !== $t && $t !== $label ) {
+					wp_update_post( array( 'ID' => $item_id, 'post_title' => $label ) );
+					++$menus;
+				}
+			}
+			$report[ $id ] = ( is_wp_error( $done ) ? 'error: ' . $done->get_error_message() : ( $done ? 'updated' : 'unchanged' ) ) . ', menus ' . $menus;
+		}
+		kses_init_filters();
+		update_option( 'psb_services_align_report', $report, false );
+		update_option( 'psb_services_align', PSB_SERVICES_ALIGN_VERSION, false );
+		if ( class_exists( '\RankMath\Sitemap\Cache' ) && method_exists( '\RankMath\Sitemap\Cache', 'invalidate_storage' ) ) {
+			\RankMath\Sitemap\Cache::invalidate_storage();
+		}
+		if ( has_action( 'cache_enabler_clear_complete_cache' ) ) {
+			do_action( 'cache_enabler_clear_complete_cache' );
+		}
+		delete_transient( 'psb_services_align_lock' );
+	},
+	102
 );
