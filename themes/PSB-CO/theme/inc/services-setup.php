@@ -269,7 +269,7 @@ add_action(
  * - Menu items that point at these services with their own label get the new short label.
  * Live only; versioned by psb_services_align; report in psb_services_align_report.
  */
-const PSB_SERVICES_ALIGN_VERSION = 1;
+const PSB_SERVICES_ALIGN_VERSION = 2; // v2: menu items that are custom links (matched by URL) too.
 
 /** Service ID => title, short menu label, description. */
 function psb_services_align_map() {
@@ -334,6 +334,24 @@ add_action(
 			}
 			// Menu items pointing at this service that carry their own label.
 			$items = get_posts( array( 'post_type' => 'nav_menu_item', 'post_status' => 'any', 'numberposts' => 50, 'fields' => 'ids', 'meta_query' => array( array( 'key' => '_menu_item_object_id', 'value' => (string) $id ), array( 'key' => '_menu_item_object', 'value' => 'services' ) ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+			// Custom-link items: matched by the service path in their URL.
+			$paths = array( '/services/' . urldecode( $post->post_name ) . '/' );
+			foreach ( psb_services_old_slugs() as $old => $old_id ) {
+				if ( $old_id === $id ) {
+					$paths[] = '/services/' . $old . '/';
+				}
+			}
+			$items = array_merge( $items, get_posts( array( 'post_type' => 'nav_menu_item', 'post_status' => 'any', 'numberposts' => 300, 'fields' => 'ids', 'meta_query' => array( array( 'key' => '_menu_item_url', 'value' => 'services', 'compare' => 'LIKE' ) ) ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+			$items = array_filter(
+				array_unique( $items ),
+				function ( $item_id ) use ( $id, $paths ) {
+					if ( (int) get_post_meta( $item_id, '_menu_item_object_id', true ) === $id && 'services' === get_post_meta( $item_id, '_menu_item_object', true ) ) {
+						return true;
+					}
+					$url = trailingslashit( (string) wp_parse_url( urldecode( (string) get_post_meta( $item_id, '_menu_item_url', true ) ), PHP_URL_PATH ) );
+					return in_array( $url, $paths, true );
+				}
+			);
 			$menus = 0;
 			foreach ( $items as $item_id ) {
 				$t = (string) get_post_field( 'post_title', $item_id );

@@ -220,7 +220,7 @@ elseif ( 'services' === $psb_panel || 'projects' === $psb_panel ) :
 			<?php if ( $psb_is_svc ) : ?>
 				<?php echo psb_icon( 'factory', 'size-7 text-slate-700' ); // phpcs:ignore ?>
 				<p class="mt-3 text-base font-bold text-foreground">همه مراحل ساخت در یک کارخانه</p>
-				<p class="mt-1 text-[0.8125rem] leading-6 text-slate-600">ورق‌کاری CNC، رنگ پودری، مونتاژ و آزمون روتین؛ بازدید و حضور در آزمون با هماهنگی امکان‌پذیر است.</p>
+				<p class="mt-1 text-[0.8125rem] leading-6 text-slate-600">برش و خم CNC، جوشکاری، رنگ پودری، مونتاژ و تست نهایی؛ بازدید و حضور در آزمون با هماهنگی امکان‌پذیر است.</p>
 			<?php else : ?>
 				<?php echo psb_icon( 'briefcase', 'size-7 text-slate-700' ); // phpcs:ignore ?>
 				<?php $psb_st = function_exists( 'psb_pr_stats' ) ? psb_pr_stats() : array(); ?>
