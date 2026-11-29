@@ -181,4 +181,6 @@ self.addEventListener('fetch', (e) => {
 
 self.addEventListener('message', (e) => {
 	if (e.data === 'psb:skip-waiting') self.skipWaiting();
+	// The page asks which version took over, to decide whether its own copy is out of date.
+	if (e.data === 'psb:version' && e.ports && e.ports[0]) e.ports[0].postMessage({ v: V });
 });

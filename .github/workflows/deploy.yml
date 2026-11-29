@@ -48,6 +48,9 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run production
+          # Build id: changes on every deploy → page cache cleared and a new PWA version (inc/stability.php,
+          # inc/pwa/helpers.php). ".ht*" so Apache never serves it.
+          echo "$GITHUB_SHA" > theme/.htbuild-id
 
       # Same PHP minor version as the server (8.1).
       - uses: shivammathur/setup-php@v2
@@ -69,6 +72,7 @@ jobs:
           name: theme
           path: ${{ env.THEME_DIR }}/theme/
           retention-days: 14
+          include-hidden-files: true # keeps theme/.htbuild-id
 
   deploy:
     name: Deploy to psb.co.ir

@@ -75,6 +75,7 @@ add_action(
 		);
 		$cfg = array(
 			'sw'     => psb_pwa_home_path() . 'sw.js',
+			'v'      => psb_pwa_version(), // the version this page was built with (compared on worker change).
 			'scope'  => psb_pwa_home_path(),
 			'prompt' => (int) $s['prompt'],
 			'delay'  => max( 5, (int) $s['prompt_delay'] ),

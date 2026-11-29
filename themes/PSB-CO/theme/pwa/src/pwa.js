@@ -118,14 +118,42 @@
 	if ('serviceWorker' in nav && C.sw && (location.protocol === 'https:' || location.hostname === 'localhost')) {
 		var hadController = !!nav.serviceWorker.controller;
 		var reloading = false;
+		// Version of the worker now in control (null when it does not answer).
+		var swVersion = function (sw, cb) {
+			if (!sw || typeof MessageChannel === 'undefined') return cb(null);
+			var ch = new MessageChannel();
+			var done = false;
+			var end = function (v) {
+				if (done) return;
+				done = true;
+				cb(v);
+			};
+			var t = setTimeout(function () {
+				end(null);
+			}, 2500);
+			ch.port1.onmessage = function (e) {
+				clearTimeout(t);
+				end((e.data && e.data.v) || null);
+			};
+			try {
+				sw.postMessage('psb:version', [ch.port2]);
+			} catch (err) {
+				clearTimeout(t);
+				end(null);
+			}
+		};
 		nav.serviceWorker.addEventListener('controllerchange', function () {
 			if (!hadController || reloading) {
 				hadController = true;
 				return;
 			}
-			toast('نسخه جدید آماده است', 'به‌روزرسانی', function () {
-				reloading = true;
-				location.reload();
+			swVersion(nav.serviceWorker.controller, function (v) {
+				// This page was already built by the new version (fetched after the deploy): nothing to reload.
+				if (v && C.v && v === C.v) return;
+				toast('نسخه جدید آماده است', 'به‌روزرسانی', function () {
+					reloading = true;
+					location.reload();
+				});
 			});
 		});
 		var reg = function () {
@@ -136,6 +164,10 @@
 					D.addEventListener('visibilitychange', function () {
 						if (D.visibilityState === 'visible') r.update().catch(function () {});
 					});
+					// …and every 30 minutes while it stays open on screen.
+					setInterval(function () {
+						if (D.visibilityState === 'visible') r.update().catch(function () {});
+					}, 30 * 60 * 1000);
 				})
 				.catch(function () {});
 		};
