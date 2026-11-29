@@ -214,7 +214,7 @@ add_action(
  * 2026-11-27 defaults are replaced (the manager's own edits stay); «match» follows the new service titles.
  * Live only; versioned by psb_flow_copy.
  */
-const PSB_FLOW_COPY_VERSION = 1;
+const PSB_FLOW_COPY_VERSION = 2; // v2: the factory section lead (home_factory_lead) names welding and the final test.
 
 add_action(
 	'init',
@@ -251,7 +251,18 @@ add_action(
 				update_field( 'field_psbpf_home_flow', $rows, $front );
 			}
 		}
-		update_option( 'psb_flow_copy_report', array( 'front' => $front, 'rows' => count( $rows ), 'updated' => $n ), false );
+		// Factory section lead: only the old step phrase is swapped, the rest of the manager's text stays.
+		$lead_done = 0;
+		if ( $front && metadata_exists( 'post', $front, 'home_factory_lead' ) ) {
+			$lead = (string) get_post_meta( $front, 'home_factory_lead', true );
+			$from = 'برش و خم CNC، رنگ پودری الکترواستاتیک، مونتاژ و آزمون روتین';
+			$to   = 'طراحی، برش و خم CNC، جوشکاری، چربی‌گیری و رنگ پودری الکترواستاتیک، مونتاژ و تست نهایی';
+			if ( false !== strpos( $lead, $from ) ) {
+				update_field( 'home_factory_lead', str_replace( $from, $to, $lead ), $front );
+				$lead_done = 1;
+			}
+		}
+		update_option( 'psb_flow_copy_report', array( 'front' => $front, 'rows' => count( $rows ), 'updated' => $n, 'lead' => $lead_done ), false );
 		update_option( 'psb_flow_copy', PSB_FLOW_COPY_VERSION, false );
 		if ( has_action( 'cache_enabler_clear_complete_cache' ) ) {
 			do_action( 'cache_enabler_clear_complete_cache' );
