@@ -20,3 +20,4 @@
 
 # Local working tools/notes/data for Claude (never commit; holds an API key)
 /.dev/
+themes/PSB-CO/theme/build-id.php

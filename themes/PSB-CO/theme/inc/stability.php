@@ -209,7 +209,7 @@ add_action(
 	static function () {
 		$dir   = get_template_directory();
 		$print = '';
-		foreach ( array( '/style.css', '/js/script.min.js', '/functions.php', '/.htbuild-id' ) as $f ) {
+		foreach ( array( '/style.css', '/js/script.min.js', '/functions.php', '/build-id.php' ) as $f ) {
 			$print .= (string) @filemtime( $dir . $f ) . (string) @filesize( $dir . $f ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		}
 		$print = md5( $print );

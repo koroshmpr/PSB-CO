@@ -65,7 +65,7 @@ function psb_pwa_version() {
 		$sig .= '|' . $f . ( file_exists( $dir . '/' . $f ) ? filemtime( $dir . '/' . $f ) : '' );
 	}
 	// Build id written by the deploy workflow (commit): every deploy, PHP-only ones too, is a new version.
-	$sig .= '|' . ( is_readable( $dir . '/.htbuild-id' ) ? trim( (string) file_get_contents( $dir . '/.htbuild-id' ) ) : '' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	$sig .= '|' . ( is_readable( $dir . '/build-id.php' ) ? (string) ( include $dir . '/build-id.php' ) : '' );
 	$sig .= '|' . md5( wp_json_encode( psb_pwa_settings() ) . wp_json_encode( psb_pwa_offline_phone() ) );
 	$v    = substr( md5( $sig ), 0, 10 );
 	return $v;
