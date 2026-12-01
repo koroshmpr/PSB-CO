@@ -152,45 +152,7 @@ function psb_live_setup_run() {
 	}
 
 	// 4. Article series.
-	$map = json_decode( (string) file_get_contents( __DIR__ . '/live-setup-series.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-	if ( is_array( $map ) && taxonomy_exists( 'series' ) ) {
-		$find = static function ( $ref ) {
-			if ( is_int( $ref ) ) {
-				return get_post( $ref ) ? $ref : 0;
-			}
-			$p = get_page_by_path( (string) $ref, OBJECT, 'post' );
-			return $p ? (int) $p->ID : 0;
-		};
-		foreach ( $map as $s ) {
-			$term = term_exists( $s['slug'], 'series' );
-			if ( ! $term ) {
-				$term = wp_insert_term( $s['name'], 'series', array( 'slug' => $s['slug'] ) );
-			}
-			if ( is_wp_error( $term ) ) {
-				$r['series'][] = $s['slug'] . ':error';
-				continue;
-			}
-			$tid = (int) $term['term_id'];
-			update_term_meta( $tid, '_series_color', $s['color'] );
-			update_term_meta( $tid, '_series_icon', $s['icon'] );
-			update_term_meta( $tid, '_series_description', $s['description'] );
-			$pillar = $find( $s['pillar'] );
-			if ( $pillar ) {
-				update_term_meta( $tid, '_series_pillar', $pillar );
-			}
-			$n = 0;
-			foreach ( $s['posts'] as $row ) {
-				$pid = $find( $row[0] );
-				if ( ! $pid ) {
-					continue;
-				}
-				wp_set_object_terms( $pid, $tid, 'series', false );
-				update_post_meta( $pid, '_series_order', (int) $row[1] );
-				++$n;
-			}
-			$r['series'][] = $s['slug'] . ':' . $n . '/' . count( $s['posts'] );
-		}
-	}
+	$r['series'] = psb_live_setup_series();
 
 	// 6. RFQ channels (merge; never overwrites a token typed in the settings screen).
 	if ( function_exists( 'psb_rfq_save_channels' ) ) {
@@ -227,3 +189,86 @@ function psb_live_setup_run() {
 
 	return $r;
 }
+
+/**
+ * Step 4 on its own: article series from live-setup-series.json. Idempotent. Re-runs on its own
+ * version (PSB_LIVE_SERIES_VERSION) so new articles join their series without re-running the full setup.
+ *
+ * @return string[] Per-series report "slug:assigned/listed".
+ */
+function psb_live_setup_series() {
+	$out = array();
+	$map = json_decode( (string) file_get_contents( __DIR__ . '/live-setup-series.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	if ( is_array( $map ) && taxonomy_exists( 'series' ) ) {
+		$find = static function ( $ref ) {
+			if ( is_int( $ref ) ) {
+				return get_post( $ref ) ? $ref : 0;
+			}
+			$p = get_page_by_path( (string) $ref, OBJECT, 'post' );
+			return $p ? (int) $p->ID : 0;
+		};
+		foreach ( $map as $s ) {
+			$term = term_exists( $s['slug'], 'series' );
+			if ( ! $term ) {
+				$term = wp_insert_term( $s['name'], 'series', array( 'slug' => $s['slug'] ) );
+			}
+			if ( is_wp_error( $term ) ) {
+				$out[] = $s['slug'] . ':error';
+				continue;
+			}
+			$tid = (int) $term['term_id'];
+			update_term_meta( $tid, '_series_color', $s['color'] );
+			update_term_meta( $tid, '_series_icon', $s['icon'] );
+			update_term_meta( $tid, '_series_description', $s['description'] );
+			$pillar = $find( $s['pillar'] );
+			if ( $pillar ) {
+				update_term_meta( $tid, '_series_pillar', $pillar );
+			}
+			$n = 0;
+			foreach ( $s['posts'] as $row ) {
+				$pid = $find( $row[0] );
+				if ( ! $pid ) {
+					continue;
+				}
+				wp_set_object_terms( $pid, $tid, 'series', false );
+				update_post_meta( $pid, '_series_order', (int) $row[1] );
+				++$n;
+			}
+			$out[] = $s['slug'] . ':' . $n . '/' . count( $s['posts'] );
+		}
+	}
+	return $out;
+}
+
+const PSB_LIVE_SERIES_VERSION = 2;
+
+function psb_live_series_maybe_run() {
+	if ( ! psb_live_setup_is_live() || ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	if ( (int) get_option( 'psb_live_series', 0 ) >= PSB_LIVE_SERIES_VERSION ) {
+		return;
+	}
+	if ( (int) get_option( 'psb_live_setup', 0 ) < PSB_LIVE_SETUP_VERSION || get_transient( 'psb_live_setup_lock' ) ) {
+		return; // The full setup (which includes the series step) runs first.
+	}
+	update_option( 'psb_live_series_report', psb_live_setup_series(), false );
+	update_option( 'psb_live_series', PSB_LIVE_SERIES_VERSION, false );
+}
+add_action(
+	'admin_init',
+	static function () {
+		if ( ! wp_doing_ajax() ) {
+			psb_live_series_maybe_run();
+		}
+	},
+	100
+);
+add_filter(
+	'rest_pre_dispatch',
+	static function ( $result ) {
+		psb_live_series_maybe_run();
+		return $result;
+	},
+	2
+);
