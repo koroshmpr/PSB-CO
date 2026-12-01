@@ -103,7 +103,26 @@ $psb_creds[] = array( 'url' => psb_contact_url(), 'label' => 'تماس با شر
 
 	<div class="container">
 		<div class="footer-bottom flex flex-col-reverse items-center justify-between gap-4 sm:flex-row">
-			<p><?php echo esc_html( sprintf( '© %s — تمامی حقوق برای %s محفوظ است.', psb_fa_num( psb_jalali_year() ), $psb_brand ) ); ?></p>
+			<div class="flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
+				<p><?php echo esc_html( sprintf( '© %s — تمامی حقوق برای %s محفوظ است.', psb_fa_num( psb_jalali_year() ), $psb_brand ) ); ?></p>
+				<?php
+				// Legal pages: shown only once each page is published.
+				$psb_legal = array();
+				foreach ( array( 'privacy-policy', 'terms' ) as $psb_slug ) {
+					$psb_pg = get_page_by_path( $psb_slug );
+					if ( $psb_pg && 'publish' === $psb_pg->post_status ) {
+						$psb_legal[] = $psb_pg;
+					}
+				}
+				if ( $psb_legal ) :
+					?>
+					<ul class="flex items-center gap-3 text-sm">
+						<?php foreach ( $psb_legal as $psb_pg ) : ?>
+							<li><a class="text-slate-300 hover:text-white" href="<?php echo esc_url( get_permalink( $psb_pg ) ); ?>"><?php echo esc_html( get_the_title( $psb_pg ) ); ?></a></li>
+						<?php endforeach; ?>
+					</ul>
+				<?php endif; ?>
+			</div>
 			<?php get_template_part( 'template-parts/global/social-links', null, array( 'wrap_class' => 'flex items-center gap-1' ) ); ?>
 		</div>
 	</div>
