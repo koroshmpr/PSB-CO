@@ -272,3 +272,51 @@ add_filter(
 	},
 	2
 );
+// Remote (MCP) calls authenticate inside the request, after rest_pre_dispatch: run again once the request is done.
+add_filter(
+	'rest_post_dispatch',
+	static function ( $result ) {
+		psb_live_series_maybe_run();
+		psb_live_privacy_slug_fix();
+		return $result;
+	},
+	99
+);
+
+/**
+ * One-time (2026-12-02): the published privacy page (2681) got «privacy-policy-2» because another, unpublished
+ * item held «privacy-policy». Rename that holder (no deletion), give 2681 the clean slug and make it the
+ * WordPress privacy page. Aborts and reports if the holder is published. Report: option psb_live_privacy_fix.
+ */
+function psb_live_privacy_slug_fix() {
+	if ( ! psb_live_setup_is_live() || ! current_user_can( 'manage_options' ) || get_option( 'psb_live_privacy_fix' ) ) {
+		return;
+	}
+	$page = get_post( 2681 );
+	if ( ! $page || 'page' !== $page->post_type || 'publish' !== $page->post_status ) {
+		return;
+	}
+	global $wpdb;
+	$report  = array();
+	$holders = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_type, post_status FROM {$wpdb->posts} WHERE post_name = %s AND ID <> %d", 'privacy-policy', 2681 ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	foreach ( $holders as $h ) {
+		if ( 'publish' === $h->post_status ) {
+			update_option( 'psb_live_privacy_fix', array( 'aborted' => "published holder {$h->ID} ({$h->post_type})" ), false );
+			return;
+		}
+	}
+	foreach ( $holders as $h ) {
+		$wpdb->update( $wpdb->posts, array( 'post_name' => 'privacy-policy-old-' . $h->ID ), array( 'ID' => $h->ID ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		clean_post_cache( (int) $h->ID );
+		$report[] = "renamed {$h->ID} ({$h->post_type}/{$h->post_status})";
+	}
+	wp_update_post( array( 'ID' => 2681, 'post_name' => 'privacy-policy' ) );
+	update_option( 'wp_page_for_privacy_policy', 2681 );
+	$report[] = '2681 → ' . get_permalink( 2681 );
+	update_option( 'psb_live_privacy_fix', $report, false );
+	if ( function_exists( 'psb_cache_purge_all' ) ) {
+		psb_cache_purge_all();
+	} elseif ( has_action( 'cache_enabler_clear_complete_cache' ) ) {
+		do_action( 'cache_enabler_clear_complete_cache' );
+	}
+}
