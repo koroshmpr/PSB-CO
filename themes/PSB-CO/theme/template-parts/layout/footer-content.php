@@ -108,10 +108,14 @@ $psb_creds[] = array( 'url' => psb_contact_url(), 'label' => 'تماس با شر
 				<?php
 				// Legal pages: shown only once each page is published.
 				$psb_legal = array();
-				foreach ( array( 'privacy-policy', 'terms' ) as $psb_slug ) {
-					$psb_pg = get_page_by_path( $psb_slug );
-					if ( $psb_pg && 'publish' === $psb_pg->post_status ) {
-						$psb_legal[] = $psb_pg;
+				// Live privacy page got «privacy-policy-2» (the bare slug is held by another item).
+				foreach ( array( array( 'privacy-policy-2', 'privacy-policy' ), array( 'terms' ) ) as $psb_slugs ) {
+					foreach ( $psb_slugs as $psb_slug ) {
+						$psb_pg = get_page_by_path( $psb_slug );
+						if ( $psb_pg && 'publish' === $psb_pg->post_status ) {
+							$psb_legal[] = $psb_pg;
+							break;
+						}
 					}
 				}
 				if ( $psb_legal ) :
