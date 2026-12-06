@@ -7304,6 +7304,9 @@ html.vt-back::view-transition-new(main) {
 .aspect-3\/4 {
   aspect-ratio: 3/4;
 }
+.aspect-\[3\/2\] {
+  aspect-ratio: 3/2;
+}
 .aspect-\[4\/3\] {
   aspect-ratio: 4/3;
 }
@@ -8616,6 +8619,9 @@ html.vt-back::view-transition-new(main) {
 .object-cover {
   object-fit: cover;
 }
+.object-\[30\%_center\] {
+  object-position: 30% center;
+}
 .object-\[50\%_40\%\] {
   object-position: 50% 40%;
 }
@@ -8810,6 +8816,9 @@ html.vt-back::view-transition-new(main) {
 }
 .pb-5 {
   padding-bottom: calc(var(--spacing) * 5);
+}
+.pb-section {
+  padding-bottom: var(--spacing-section);
 }
 .pb-section-sm {
   padding-bottom: var(--spacing-section-sm);
@@ -10876,6 +10885,11 @@ html.vt-back::view-transition-new(main) {
   }
 }
 @media (width >= 64rem) {
+  .lg\:inset-0 {
+    inset: calc(var(--spacing) * 0);
+  }
+}
+@media (width >= 64rem) {
   .lg\:start-0 {
     inset-inline-start: calc(var(--spacing) * 0);
   }
@@ -11046,8 +11060,19 @@ html.vt-back::view-transition-new(main) {
   }
 }
 @media (width >= 64rem) {
+  .lg\:aspect-auto {
+    aspect-ratio: auto;
+  }
+}
+@media (width >= 64rem) {
   .lg\:aspect-square {
     aspect-ratio: 1 / 1;
+  }
+}
+@media (width >= 64rem) {
+  .lg\:size-full {
+    width: 100%;
+    height: 100%;
   }
 }
 @media (width >= 64rem) {
@@ -11078,6 +11103,11 @@ html.vt-back::view-transition-new(main) {
 @media (width >= 64rem) {
   .lg\:max-h-\[120px\] {
     max-height: 120px;
+  }
+}
+@media (width >= 64rem) {
+  .lg\:min-h-80 {
+    min-height: calc(var(--spacing) * 80);
   }
 }
 @media (width >= 64rem) {
@@ -11407,6 +11437,11 @@ html.vt-back::view-transition-new(main) {
 @media (width >= 64rem) {
   .lg\:p-10 {
     padding: calc(var(--spacing) * 10);
+  }
+}
+@media (width >= 64rem) {
+  .lg\:p-12 {
+    padding: calc(var(--spacing) * 12);
   }
 }
 @media (width >= 64rem) {

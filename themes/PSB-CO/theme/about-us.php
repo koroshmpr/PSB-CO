@@ -2,7 +2,7 @@
 /**
  * Template Name: درباره ما
  *
- * About: hero, stats, story (page content), timeline, values, capabilities, credentials teaser,
+ * About: hero, stats, story (page content), founder teaser, timeline, values, capabilities, credentials teaser,
  * team, factory gallery, FAQ. Every text and photo comes from the page fields
  * (inc/page-fields/about.php); a cleared field hides its element.
  *
@@ -110,6 +110,8 @@ while ( have_posts() ) :
 			<?php endif; ?>
 		</div>
 	</section>
+
+	<?php get_template_part( 'template-parts/global/founder-teaser' ); // Founder (inc/founder.php); hidden without a founder page. ?>
 
 	<?php
 	// Timeline rows from the page fields (link: URL, «archive:<type>» or «doc:<type>:<slug>»).

@@ -140,6 +140,12 @@ function psb_seo_org_data() {
 		'areaServed'    => array( '@type' => 'Country', 'name' => 'Iran' ),
 	);
 
+	// Founder (inc/founder.php): only once the founder page is published.
+	$founder = function_exists( 'psb_founder_person' ) ? psb_founder_person() : array();
+	if ( $founder ) {
+		$org['founder'] = $founder;
+	}
+
 	$brand = psb_seo_option( 'brand_name' );
 	if ( is_string( $brand ) && '' !== trim( $brand ) && trim( $brand ) !== $name ) {
 		$org['alternateName'][] = trim( $brand );

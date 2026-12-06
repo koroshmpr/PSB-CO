@@ -215,6 +215,12 @@ function psb_ai_section_posts( $key ) {
 
 	if ( 'pages' === $key ) {
 		$ids   = psb_ai_parse_ids( psb_ai_setting( 'key_pages', '' ) );
+		// The founder page (inc/founder.php) follows the about page in the key pages.
+		$founder = function_exists( 'psb_founder_page_id' ) ? psb_founder_page_id() : 0;
+		if ( $founder && ! in_array( $founder, $ids, true ) ) {
+			$at = array_search( (int) wp_get_post_parent_id( $founder ), $ids, true ); // Its parent, the about page.
+			array_splice( $ids, false === $at ? count( $ids ) : $at + 1, 0, array( $founder ) );
+		}
 		$front = (int) get_option( 'page_on_front' );
 		if ( $front ) {
 			array_unshift( $ids, $front );

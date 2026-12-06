@@ -45,6 +45,7 @@ wp-content/                 ← git repo root (github koroshmpr/PSB-CO, branch m
 | `pwa/` | `/manifest.webmanifest`, `/sw.js`, `/pwa-offline/` |
 | `owner-panel/` | `/panel/` mobile admin with 180-day sessions |
 | `project-records/` | CPT `project_record` («سوابق اجرایی»), CSV importer that drops restricted projects, `/project-references/` |
+| `founder.php` | Founder page «بنیان‌گذار» (`page-founder.php`, `/about-us/founder/`, bio = page content), about-page teaser, Organization `founder` → Person schema, photo set `founder` |
 | `placeholders.php` | Type-matched illustrations: `psb_best_image()`, `psb_single_image()`, `psb_image_blocked()` |
 | `nav.php`, `walker.php`, `template-parts/global/*` | Header, mega panels, drawer, floating mobile tab bar, call sheet |
 | `post-type-functions/` | Series taxonomy, TOC, letters CPT `customer_letter`, inner helpers (`psb_lat*`, catalogue statuses) |

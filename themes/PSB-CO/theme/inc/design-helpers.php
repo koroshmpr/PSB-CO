@@ -503,7 +503,8 @@ function psb_lat( $text ) {
  * re-graded (white balance, gentle contrast) and cut per breakpoint as AVIF + WebP with a
  * JPEG fallback (scratchpad proc.py). No retouching beyond that — nothing added or removed.
  * Live sources: hero-mv-lineup* = attachment 1831 (MV switchgear line-up),
- * about-assembly* = 1922 / 1921 (panel assembly interior).
+ * about-assembly* = 1922 / 1921 (panel assembly interior); founder* = owner's photo (2026-12-06), whose
+ * logo and tagline band was cropped off — the only removal.
  *
  * @return array<string,array> Set name => { img: [file, w, h], sources: [ {media, base, widths, w, h, sizes} ] }.
  */
@@ -551,6 +552,20 @@ function psb_photo_sets() {
 				),
 			),
 		),
+		// Founder (inc/founder.php): the owner's photo, logo/tagline band cropped off, gentle grade + sharpen.
+		'founder' => array(
+			'img'     => array( 'founder-960.jpg', 960, 640 ),
+			'sources' => array(
+				array(
+					'media'  => 'all',
+					'base'   => 'founder',
+					'widths' => array( 640, 960, 1254 ),
+					'w'      => 1254,
+					'h'      => 836,
+					'sizes'  => '(min-width: 64rem) 36rem, 100vw',
+				),
+			),
+		),
 	);
 }
 
@@ -575,8 +590,10 @@ function psb_photo_picture( $set, $attrs = array() ) {
 	if ( empty( $sets[ $set ] ) ) {
 		return '';
 	}
-	$s    = $sets[ $set ];
-	$html = '<picture>';
+	$s     = $sets[ $set ];
+	$html  = '<picture>';
+	$sizes = isset( $attrs['sizes'] ) ? (string) $attrs['sizes'] : ''; // Per-use override of the set's sizes.
+	unset( $attrs['sizes'] );
 	foreach ( $s['sources'] as $src ) {
 		foreach ( array( 'avif', 'webp' ) as $ext ) {
 			$html .= sprintf(
@@ -584,7 +601,7 @@ function psb_photo_picture( $set, $attrs = array() ) {
 				$ext,
 				esc_attr( $src['media'] ),
 				esc_attr( psb_photo_srcset( $src['base'], $src['widths'], $ext ) ),
-				esc_attr( $src['sizes'] ),
+				esc_attr( '' !== $sizes ? $sizes : $src['sizes'] ),
 				$src['w'],
 				$src['h']
 			);

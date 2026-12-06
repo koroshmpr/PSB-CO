@@ -474,6 +474,43 @@ add_filter(
 );
 
 /**
+ * One-time (2026-12-06, owner request): the founder page «زنده‌یاد مهندس محمدجعفر محمدپور رودبارکی»
+ * (/about-us/founder/, inc/founder.php; text inc/live-data/founder-bio.html) and its Primary-menu item under
+ * «درباره شرکت». Idempotent; report: option psb_live_content_3.
+ */
+function psb_live_content_3() {
+	if ( ! psb_live_setup_is_live() || ! current_user_can( 'manage_options' ) || get_option( 'psb_live_content_3' ) || get_transient( 'psb_live_content_lock' ) || ! function_exists( 'psb_founder_page_ensure' ) ) {
+		return;
+	}
+	set_transient( 'psb_live_content_lock', 1, 5 * MINUTE_IN_SECONDS );
+	$r = array( psb_founder_page_ensure(), psb_founder_menu_ensure() );
+	update_option( 'psb_live_content_3', $r, false );
+	delete_transient( 'psb_live_content_lock' );
+	if ( function_exists( 'psb_cache_purge_all' ) ) {
+		psb_cache_purge_all();
+	} elseif ( has_action( 'cache_enabler_clear_complete_cache' ) ) {
+		do_action( 'cache_enabler_clear_complete_cache' );
+	}
+}
+add_action(
+	'admin_init',
+	static function () {
+		if ( ! wp_doing_ajax() ) {
+			psb_live_content_3();
+		}
+	},
+	103
+);
+add_filter(
+	'rest_post_dispatch',
+	static function ( $result ) {
+		psb_live_content_3();
+		return $result;
+	},
+	102
+);
+
+/**
  * Menus (idempotent, also safe locally): adds «همکاری با ما» (careers archive) under the top item of the Primary
  * menu that leads to /about-us/, and creates the two footer column menus from today's automatic lists and
  * assigns them to footer-col-1 / footer-col-2 — the footer looks the same, but is now edited in نمایش ← فهرست‌ها.
