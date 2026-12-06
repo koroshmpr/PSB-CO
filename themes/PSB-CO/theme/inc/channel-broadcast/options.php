@@ -58,8 +58,9 @@ function psb_bc_settings( $fresh = false ) {
 			// First run: the company channel (on) + the RFQ chats (off), saved once so automatic sending starts now.
 			$cache['channels'] = psb_bc_seed_channels();
 			$cache['since']    = time();
-			update_option( 'psb_bc_settings', $cache, false );
+			update_option( 'psb_bc_settings', psb_bc_emoji_store( $cache ), false );
 		}
+		$cache = psb_bc_emoji_load( $cache );
 		if ( ! is_array( $cache['channels'] ) ) {
 			$cache['channels'] = array();
 		}
@@ -68,6 +69,46 @@ function psb_bc_settings( $fresh = false ) {
 		}
 	}
 	return $cache;
+}
+
+/** Text settings that may hold emoji (buttons, footer). */
+function psb_bc_emoji_keys() {
+	return array( 'btn', 'btn2', 'footer' );
+}
+
+/**
+ * Emoji are kept as HTML entities in the option, so a database whose connection is not utf8mb4 (e.g. utf8mb3)
+ * cannot turn them into «????».
+ */
+function psb_bc_emoji_store( $s ) {
+	foreach ( psb_bc_emoji_keys() as $k ) {
+		if ( isset( $s[ $k ] ) && is_string( $s[ $k ] ) ) {
+			$s[ $k ] = wp_encode_emoji( $s[ $k ] );
+		}
+	}
+	return $s;
+}
+
+/** Decode stored emoji; repair a default text whose emoji were already lost («????»). */
+function psb_bc_emoji_load( $s ) {
+	$def = psb_bc_default_settings();
+	foreach ( psb_bc_emoji_keys() as $k ) {
+		if ( ! isset( $s[ $k ] ) || ! is_string( $s[ $k ] ) ) {
+			continue;
+		}
+		$v = preg_replace_callback(
+			'/&#x([0-9a-f]{4,6});/i',
+			static function ( $m ) {
+				return mb_chr( hexdec( $m[1] ), 'UTF-8' );
+			},
+			$s[ $k ]
+		);
+		if ( false !== strpos( $v, '?' ) && preg_replace( '/[\x{10000}-\x{10FFFF}]/u', '????', $def[ $k ] ) === $v ) {
+			$v = $def[ $k ];
+		}
+		$s[ $k ] = $v;
+	}
+	return $s;
 }
 
 /** Post types that can be broadcast (label per type). */
@@ -204,7 +245,7 @@ function psb_bc_sanitize_settings( $in, $old = null ) {
 
 /** Save settings. */
 function psb_bc_save_settings( $s ) {
-	update_option( 'psb_bc_settings', $s, false );
+	update_option( 'psb_bc_settings', psb_bc_emoji_store( $s ), false );
 	psb_bc_settings( true );
 }
 
