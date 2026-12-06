@@ -590,3 +590,47 @@ function psb_live_menus_setup() {
 	set_theme_mod( 'nav_menu_locations', $locs );
 	return $r;
 }
+
+/**
+ * One-time (2026-12-06, owner choice): Eitaa account eitaa.com/psbltdco joins the social links (key «eitaa»).
+ * Idempotent; report: option psb_live_content_2.
+ */
+function psb_live_content_2() {
+	if ( ! psb_live_setup_is_live() || ! current_user_can( 'manage_options' ) || get_option( 'psb_live_content_2' ) || ! function_exists( 'get_field' ) || ! function_exists( 'update_field' ) ) {
+		return;
+	}
+	$rows = get_field( 'Social', 'option' );
+	$rows = is_array( $rows ) ? $rows : array();
+	foreach ( $rows as $row ) {
+		$u = is_array( $row['link'] ?? null ) ? ( $row['link']['url'] ?? '' ) : ( $row['link'] ?? '' );
+		if ( false !== stripos( (string) $u, 'eitaa.com/' ) ) {
+			update_option( 'psb_live_content_2', array( 'eitaa exists' ), false );
+			return;
+		}
+	}
+	$rows[] = array( 'name' => 'eitaa', 'link' => array( 'title' => 'ایتا', 'url' => 'https://eitaa.com/psbltdco', 'target' => '_blank' ) );
+	update_field( 'field_6a758b44d9338', $rows, 'option' );
+	update_option( 'psb_live_content_2', array( 'eitaa added' ), false );
+	if ( function_exists( 'psb_cache_purge_all' ) ) {
+		psb_cache_purge_all();
+	} elseif ( has_action( 'cache_enabler_clear_complete_cache' ) ) {
+		do_action( 'cache_enabler_clear_complete_cache' );
+	}
+}
+add_action(
+	'admin_init',
+	static function () {
+		if ( ! wp_doing_ajax() ) {
+			psb_live_content_2();
+		}
+	},
+	102
+);
+add_filter(
+	'rest_post_dispatch',
+	static function ( $result ) {
+		psb_live_content_2();
+		return $result;
+	},
+	101
+);

@@ -13,14 +13,17 @@ $psb_section = psb_nav_current_section(); // same mapping as the header (one act
 $psb_phone   = psb_primary_phone();
 $psb_wa      = '';
 $psb_bale    = '';
-$psb_bale_ch = '';
+$psb_bale_ch = null;
+$psb_eitaa   = null;
 foreach ( psb_socials() as $psb_s ) {
 	if ( 'whatsapp' === $psb_s['name'] ) {
 		$psb_wa = $psb_s['url'];
 	} elseif ( 'bale' === $psb_s['name'] && false !== strpos( $psb_s['url'], 'ble.ir/' ) ) {
 		$psb_bale = $psb_s['url'];
 	} elseif ( 'bale-channel' === $psb_s['name'] ) {
-		$psb_bale_ch = $psb_s['url'];
+		$psb_bale_ch = $psb_s;
+	} elseif ( 'eitaa' === $psb_s['name'] ) {
+		$psb_eitaa = $psb_s;
 	}
 }
 $psb_is_quote = is_page( 'request-quote' ) || is_page_template( 'page-request-quote.php' );
@@ -78,8 +81,11 @@ $psb_tabs     = array(
 			<?php if ( $psb_bale ) : ?>
 				<li><a class="call-row" href="<?php echo esc_url( $psb_bale ); ?>" target="_blank" rel="noopener"><?php echo psb_icon( 'chat', 'call-row-ico' ); // phpcs:ignore ?><span class="flex-1">پیام در بله</span></a></li>
 			<?php endif; ?>
+			<?php if ( $psb_eitaa ) : ?>
+				<li><a class="call-row" href="<?php echo esc_url( $psb_eitaa['url'] ); ?>" target="_blank" rel="noopener"><span class="call-row-ico grid place-items-center"><?php echo psb_social_icon( $psb_eitaa, 20 ); // phpcs:ignore ?></span><span class="flex-1"><?php echo esc_html( 'پیام در ' . $psb_eitaa['label'] ); ?></span></a></li>
+			<?php endif; ?>
 			<?php if ( $psb_bale_ch ) : ?>
-				<li><a class="call-row" href="<?php echo esc_url( $psb_bale_ch ); ?>" target="_blank" rel="noopener"><?php echo psb_icon( 'chat', 'call-row-ico' ); // phpcs:ignore ?><span class="flex-1">کانال رسمی در بله</span></a></li>
+				<li><a class="call-row" href="<?php echo esc_url( $psb_bale_ch['url'] ); ?>" target="_blank" rel="noopener"><span class="call-row-ico grid place-items-center"><?php echo psb_social_icon( $psb_bale_ch, 20 ); // phpcs:ignore ?></span><span class="flex-1"><?php echo esc_html( $psb_bale_ch['label'] ); ?></span></a></li>
 			<?php endif; ?>
 			<li><a class="call-row" href="<?php echo esc_url( psb_contact_url() ); ?>"><?php echo psb_icon( 'doc', 'call-row-ico' ); // phpcs:ignore ?><span class="flex-1">فرم تماس</span><?php echo psb_icon( 'arrow', 'btn-arrow size-4 text-slate-400' ); // phpcs:ignore ?></a></li>
 		</ul>

@@ -20,6 +20,8 @@ $psb_social = array( // Same choices as before (template-parts/global/social-lin
 	'whatsapp'  => 'WhatsApp',
 	'bale'      => 'Bale',
 	'bale-channel' => 'Bale channel (کانال بله)',
+	'eitaa'     => 'Eitaa (ایتا)',
+	'other'     => 'سایر (با عنوان و آیکون دلخواه)',
 	'rubika'    => 'Rubika',
 	'linkedin'  => 'LinkedIn',
 	'youtube'   => 'YouTube',
@@ -96,9 +98,12 @@ psb_pf_register(
 			array(
 				'key'    => 'field_6a758b44d9338',
 				'button' => 'افزودن شبکه',
+				'help'   => 'ترتیب ردیف‌ها = ترتیب آیکون‌ها در سایت. «عنوان» و «آیکون» اختیاری‌اند: خالی = عنوان و آیکون پیش‌فرض همان شبکه. آیکون دلخواه: فایل PNG یا SVG تک‌رنگ با پس‌زمینه شفاف (مربع، حداقل ۹۶ پیکسل)؛ سایت آن را هم‌رنگ بقیه آیکون‌ها نمایش می‌دهد.',
 				'sub'    => array(
-					array( 'select', 'name', 'شبکه', '', array( 'key' => 'field_6a758b59d9339', 'width' => 30, 'choices' => $psb_social ) ),
-					array( 'link', 'link', 'لینک', '', array( 'key' => 'field_6a758b83d933a', 'width' => 70 ) ),
+					array( 'select', 'name', 'شبکه', '', array( 'key' => 'field_6a758b59d9339', 'width' => 22, 'choices' => $psb_social ) ),
+					array( 'text', 'title', 'عنوان (اختیاری)', '', array( 'key' => 'field_psbpf_social_title', 'width' => 20 ) ),
+					array( 'image', 'icon', 'آیکون دلخواه (اختیاری)', '', array( 'key' => 'field_psbpf_social_icon', 'width' => 18, 'mime' => 'png,svg,webp' ) ),
+					array( 'link', 'link', 'لینک', '', array( 'key' => 'field_6a758b83d933a', 'width' => 40 ) ),
 				),
 			),
 		),

@@ -1,6 +1,6 @@
 <?php
 /**
- * Social network links from Site Setting → "Social".
+ * Social network links from Site Setting → "Social" (order, label and optional custom icon are edited there).
  *
  * $args:
  * - class      extra classes for every link (legacy callers pass colour classes here)
@@ -22,19 +22,13 @@ if ( $psb_wrap ) {
 	echo '<div class="' . esc_attr( $psb_wrap ) . '">';
 }
 foreach ( $psb_socials as $psb_social ) :
-	$psb_label = psb_social_label( $psb_social['name'] );
+	$psb_label = $psb_social['label'] ?? psb_social_label( $psb_social['name'] );
 	?>
 	<a class="<?php echo esc_attr( trim( $psb_base . ' ' . ( $args['class'] ?? '' ) ) ); ?>"
 		href="<?php echo esc_url( $psb_social['url'] ); ?>"
 		target="_blank" rel="noopener noreferrer"
 		aria-label="<?php echo esc_attr( $psb_label ); ?>" title="<?php echo esc_attr( $psb_label ); ?>">
-		<?php
-		if ( locate_template( 'template-parts/svg/socials/' . $psb_social['name'] . '.php' ) ) {
-			get_template_part( 'template-parts/svg/socials/' . $psb_social['name'], null, array( 'size' => $args['size'] ?? 18 ) );
-		} else {
-			echo esc_html( mb_substr( $psb_label, 0, 1 ) );
-		}
-		?>
+		<?php echo psb_social_icon( $psb_social, (int) ( $args['size'] ?? 18 ) ); // phpcs:ignore -- escaped in the helper ?>
 	</a>
 	<?php
 endforeach;

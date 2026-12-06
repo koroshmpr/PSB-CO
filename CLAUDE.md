@@ -79,6 +79,7 @@ Local site: http://localhost:10048 (Local by Flywheel). Use the MySQL socket in 
 - **Dates:** the Persian WooCommerce plugin filters `wp_date()` to Jalali. Use `DateTimeImmutable` + `wp_timezone()` (see `psb_rfq_local_dt()`).
 - **Catalogue counts:** use `psb_cat_count()` / `psb_catalogue_statuses()`, which count only published products on live. Don't use raw term counts.
 - **Product quote links:** use `psb_product_quote_url()`. `?product=` is a Woo query var, so it is stripped on pages by a `request` filter.
+- **Social links:** Site Setting → «شبکه‌های اجتماعی» (network, optional title + one-colour icon, link). Read with `psb_socials()`, print icons with `psb_social_icon()`; never hard-code a network.
 - **New modules:** add them to the loader array in `functions.php`. Guard plugin APIs with `function_exists` / `class_exists`.
 
 ## Hard rules (owner)

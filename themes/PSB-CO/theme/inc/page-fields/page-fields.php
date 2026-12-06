@@ -258,7 +258,7 @@ function psb_pf_build( $group_key, $specs, $path_prefix = '', &$defaults = array
 				$field['return_format'] = 'id';
 				$field['preview_size']  = 'medium';
 				$field['library']       = 'all';
-				$field['mime_types']    = 'jpg,jpeg,png,webp,avif';
+				$field['mime_types']    = $extra['mime'] ?? 'jpg,jpeg,png,webp,avif';
 				break;
 			case 'link':
 				$field['return_format'] = 'array';

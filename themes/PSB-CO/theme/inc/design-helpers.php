@@ -186,14 +186,44 @@ function psb_socials() {
 			$name = sanitize_key( $row['name'] ?? '' );
 			$url  = is_array( $row['link'] ?? null ) ? ( $row['link']['url'] ?? '' ) : ( $row['link'] ?? '' );
 			if ( $name && $url ) {
+				$title = trim( (string) ( $row['title'] ?? '' ) );
+				$icon  = $row['icon'] ?? 0;
 				$out[] = array(
-					'name' => $name,
-					'url'  => $url,
+					'name'  => $name,
+					'url'   => $url,
+					'label' => '' !== $title ? $title : psb_social_label( $name ),
+					'icon'  => is_array( $icon ) ? (int) ( $icon['ID'] ?? 0 ) : (int) $icon,
 				);
 			}
 		}
 	}
 	return $out;
+}
+
+/**
+ * Icon of a social row: the custom icon from Site Setting (one-colour PNG/SVG, tinted with currentColor through a
+ * CSS mask so it matches the other icons), else the built-in SVG of the network, else its first letter.
+ *
+ * @param array $social Row from psb_socials().
+ * @param int   $size   Pixels.
+ */
+function psb_social_icon( $social, $size = 18 ) {
+	$size = (int) $size;
+	$url  = ! empty( $social['icon'] ) ? wp_get_attachment_image_url( (int) $social['icon'], 'thumbnail' ) : '';
+	if ( $url && ! preg_match( '/\.svg$/i', $url ) ) {
+		$url = wp_get_attachment_image_url( (int) $social['icon'], 'full' ) ?: $url;
+	}
+	if ( $url ) {
+		$u = esc_url( $url );
+		return '<span class="social-mask" aria-hidden="true" style="width:' . $size . 'px;height:' . $size . 'px;-webkit-mask:url(' . $u . ') center/contain no-repeat;mask:url(' . $u . ') center/contain no-repeat"></span>';
+	}
+	$name = sanitize_key( $social['name'] ?? '' );
+	if ( $name && locate_template( 'template-parts/svg/socials/' . $name . '.php' ) ) {
+		ob_start();
+		get_template_part( 'template-parts/svg/socials/' . $name, null, array( 'size' => $size ) );
+		return (string) ob_get_clean();
+	}
+	return esc_html( mb_substr( (string) ( $social['label'] ?? $name ), 0, 1 ) );
 }
 
 /** Persian label for a social network key. */
@@ -202,6 +232,8 @@ function psb_social_label( $name ) {
 		'whatsapp'  => 'واتساپ',
 		'bale'      => 'بله',
 		'bale-channel' => 'کانال بله',
+		'eitaa'     => 'ایتا',
+		'other'     => 'شبکه اجتماعی',
 		'instagram' => 'اینستاگرام',
 		'telegram'  => 'تلگرام',
 		'linkedin'  => 'لینکدین',

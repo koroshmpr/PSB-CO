@@ -454,6 +454,15 @@
 		@apply size-5;
 	}
 
+	/* Custom social icon from Site Setting: one-colour PNG/SVG tinted with the text colour (mask set inline). */
+	.social-mask {
+		@apply inline-block shrink-0 bg-current;
+	}
+
+	.social-btn .social-mask {
+		@apply size-5;
+	}
+
 	/* ---------------- Mobile bottom nav (< 768px): minimal, icon-first ----------------
 	   White floating pill (4 links + menu) and ONE separate round call button at the inline end.
 	   The only exception to the no-shadow rule: it floats over content. */

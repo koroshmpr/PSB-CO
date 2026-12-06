@@ -3992,6 +3992,15 @@ input[type="search"] {
     width: calc(var(--spacing) * 5);
     height: calc(var(--spacing) * 5);
   }
+  .social-mask {
+    display: inline-block;
+    flex-shrink: 0;
+    background-color: currentColor;
+  }
+  .social-btn .social-mask {
+    width: calc(var(--spacing) * 5);
+    height: calc(var(--spacing) * 5);
+  }
   .app-dock {
     position: fixed;
     z-index: 50;
