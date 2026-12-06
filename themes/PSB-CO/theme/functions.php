@@ -340,6 +340,7 @@ foreach ( array(
 	'/inc/crawl-hygiene.php',                  // robots.txt REST/Woo disallows, REST noindex, no SearchAction, /llms → /llms.txt.
 	'/inc/site-stats/site-stats.php',          // Own daily visit statistics (dashboard widget + /panel/).
 	'/inc/ai-visibility/ai-visibility.php',    // llms.txt, robots AI rules, dashboard.
+	'/inc/admin-ui.php',                       // Shared dashboard UI kit for the theme's settings screens.
 	'/inc/rfq/rfq.php',                        // Quote requests + bot notifications.
 	'/inc/careers/careers.php',                // «همکاری با ما»: job ads, positions, applications (needs rfq).
 	'/inc/channel-broadcast/channel-broadcast.php', // New articles → Bale/Telegram channels with link buttons (needs rfq).

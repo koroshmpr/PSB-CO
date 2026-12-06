@@ -50,6 +50,7 @@ wp-content/                 ← git repo root (github koroshmpr/PSB-CO, branch m
 | `owner-panel/` | `/panel/` mobile admin with 180-day sessions |
 | `project-records/` | CPT `project_record` («سوابق اجرایی»), CSV importer that drops restricted projects, `/project-references/` |
 | `founder.php` | Founder page «بنیان‌گذار» (`page-founder.php`, `/about-us/founder/`, bio = page content), about-page teaser, Organization `founder` → Person schema, photo set `founder` |
+| `admin-ui.php` | Shared dashboard UI kit (`psb_ui_open`, `psb_ui_tiles`, `psb_ui_steps`, `psb_ui_card_open`, `psb_ui_field`, `psb_ui_switch`, `psb_ui_nav` …): one RTL look for the theme's settings screens (RFQ settings/bots, careers). Use it for every new settings page |
 | `placeholders.php` | Type-matched illustrations: `psb_best_image()`, `psb_single_image()`, `psb_image_blocked()` |
 | `nav.php`, `walker.php`, `template-parts/global/*` | Header, mega panels, drawer, floating mobile tab bar, call sheet |
 | `post-type-functions/` | Series taxonomy, TOC, letters CPT `customer_letter`, inner helpers (`psb_lat*`, catalogue statuses) |

@@ -485,6 +485,13 @@ add_action(
 			psb_jobs_settings( true );
 			$r   = psb_jobs_test_channel( sanitize_key( $_POST['test'] ) );
 			$msg = ( $r[0] ? 'ok:' : 'fail:' ) . $r[1];
+		} elseif ( ! empty( $_POST['find'] ) && in_array( $_POST['find'], array( 'bale', 'telegram' ), true ) ) {
+			// Chat IDs the RFQ bot has seen (to connect an HR group).
+			$ch  = sanitize_key( $_POST['find'] );
+			$cfg = psb_rfq_channels()[ $ch ] ?? array();
+			psb_rfq_reset_breaker( psb_rfq_channel_url( $ch ) );
+			$r   = psb_rfq_bot_updates( $ch, $cfg );
+			$msg = ( $r[0] ? 'ok:' : 'fail:' ) . $r[1];
 		}
 		set_transient( 'psb_jobs_settings_msg_' . get_current_user_id(), $msg, 60 );
 		wp_safe_redirect( admin_url( 'edit.php?post_type=' . PSB_JOB_CPT . '&page=psb-jobs-settings' ) );
@@ -494,45 +501,116 @@ add_action(
 
 /** Settings screen. */
 function psb_jobs_settings_page() {
-	$s   = psb_jobs_settings( true );
-	$msg = get_transient( 'psb_jobs_settings_msg_' . get_current_user_id() );
+	$s     = psb_jobs_settings( true );
+	$msg   = get_transient( 'psb_jobs_settings_msg_' . get_current_user_id() );
 	delete_transient( 'psb_jobs_settings_msg_' . get_current_user_id() );
-	$rfq = psb_rfq_channels();
-	echo '<div class="wrap"><h1>تنظیمات همکاری با ما</h1>';
+	$rfq   = psb_rfq_channels();
+	$n     = 'psb_ui_n';
+	$apps  = admin_url( 'edit.php?post_type=' . PSB_JOB_APP );
+	$ads   = admin_url( 'edit.php?post_type=' . PSB_JOB_CPT );
+	$bots  = function_exists( 'psb_rfq_settings_url' ) ? psb_rfq_settings_url( 'psb-rfq-channels' ) : admin_url();
+	$on    = psb_jobs_enabled_channels();
+	$names = psb_jobs_channel_labels();
+	$ta    = static function ( $k, $rows = 3, $ltr = false, $ph = '' ) use ( $s ) {
+		return '<textarea name="s[' . esc_attr( $k ) . ']" rows="' . (int) $rows . '" class="w-full"' . ( $ltr ? ' dir="ltr"' : '' ) . ( $ph ? ' placeholder="' . esc_attr( $ph ) . '"' : '' ) . '>' . esc_textarea( $s[ $k ] ) . '</textarea>';
+	};
+	$cb    = static function ( $k, $label, $help = '' ) use ( $s ) {
+		return '<div class="psb-ui-checks"><label><input type="checkbox" name="s[' . esc_attr( $k ) . ']" value="1" ' . checked( (bool) $s[ $k ], true, false ) . '><span>' . esc_html( $label ) . ( $help ? '<small>' . esc_html( $help ) . '</small>' : '' ) . '</span></label></div>';
+	};
+
+	psb_ui_open(
+		'تنظیمات همکاری با ما',
+		'صفحه «همکاری با ما» سایت آگهی‌های استخدام را نشان می‌دهد و فرم ارسال رزومه دارد. اینجا مشخص می‌کنید رزومه‌ها به کجا اطلاع داده شوند و متن‌های صفحه چه باشد. آگهی‌ها در «آگهی‌های استخدام» و فهرست موقعیت‌ها در «موقعیت‌های شغلی» ویرایش می‌شوند.',
+		'<a class="button" href="' . esc_url( psb_careers_url() ) . '" target="_blank" rel="noopener">' . psb_ui_icon( 'external' ) . 'دیدن صفحه</a><a class="button" href="' . esc_url( admin_url( 'post-new.php?post_type=' . PSB_JOB_CPT ) ) . '">+ آگهی تازه</a>'
+	);
 	if ( $msg ) {
 		$ok = 'saved' === $msg || 0 === strpos( $msg, 'ok:' );
-		echo '<div class="notice notice-' . ( $ok ? 'success' : 'error' ) . '"><p>' . esc_html( 'saved' === $msg ? 'ذخیره شد.' : preg_replace( '/^(ok|fail):/', '', $msg ) ) . '</p></div>';
+		echo '<div class="notice notice-' . ( $ok ? 'success' : 'error' ) . ' is-dismissible"><p>' . esc_html( 'saved' === $msg ? 'ذخیره شد.' : preg_replace( '/^(ok|fail):/', '', $msg ) ) . '</p></div>';
 	}
-	echo '<p>صفحه عمومی: <a href="' . esc_url( psb_careers_url() ) . '" target="_blank">' . esc_html( urldecode( psb_careers_url() ) ) . '</a> · آگهی‌ها در «همکاری با ما ← آگهی‌های استخدام» و فهرست موقعیت‌ها در «موقعیت‌های شغلی» ویرایش می‌شوند.</p>';
+
+	$new = function_exists( 'psb_jobs_new_count' ) ? psb_jobs_new_count() : 0;
+	psb_ui_tiles(
+		array(
+			array( 'آگهی‌های باز', $n( function_exists( 'psb_jobs_open_count' ) ? psb_jobs_open_count() : 0 ), null, 'در صفحه عمومی نمایش داده می‌شوند', $ads ),
+			array( 'درخواست‌های بررسی‌نشده', $n( $new ), $new ? 'warn' : 'ok', $new ? 'در «درخواست‌ها» منتظر بررسی' : 'همه بررسی شده‌اند', $apps ),
+			array( 'اعلان رزومه‌ها', $on ? $n( count( $on ) ) . ' مسیر روشن' : 'خاموش', $on ? 'ok' : 'warn', $on ? implode( '، ', array_map( static function ( $c ) use ( $names ) {
+				return $names[ $c ];
+			}, $on ) ) : 'رزومه‌ها فقط در پیشخوان دیده می‌شوند', '#jobs-notify' ),
+		)
+	);
+	psb_ui_steps(
+		array(
+			array( 'متقاضی فرم را پر می‌کند', 'برای یک آگهی یا موقعیت شغلی، همراه فایل رزومه (PDF، Word یا تصویر).' ),
+			array( 'همیشه در پیشخوان ذخیره می‌شود', 'در «همکاری با ما ← درخواست‌ها» با رزومه، وضعیت و یادداشت داخلی.' ),
+			array( 'منابع انسانی باخبر می‌شود', 'ایمیل (با رزومه پیوست) و پیام بله / تلگرام به گروهی که در بخش ۱ مشخص می‌کنید.' ),
+			array( 'پیگیری', 'وضعیت درخواست را در پیشخوان تغییر دهید (بررسی، مصاحبه، پذیرفته…) و یادداشت بگذارید.' ),
+		)
+	);
+
 	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="psb_jobs_settings">';
 	wp_nonce_field( 'psb_jobs_settings' );
-	$row = static function ( $label, $html, $help = '' ) {
-		echo '<tr><th scope="row">' . esc_html( $label ) . '</th><td>' . $html . ( $help ? '<p class="description">' . esc_html( $help ) . '</p>' : '' ) . '</td></tr>'; // phpcs:ignore
-	};
-	$ta = static function ( $k, $rows = 3 ) use ( $s ) {
-		return '<textarea name="s[' . esc_attr( $k ) . ']" rows="' . (int) $rows . '" class="large-text">' . esc_textarea( $s[ $k ] ) . '</textarea>';
-	};
-	$cb = static function ( $k, $label ) use ( $s ) {
-		return '<label><input type="checkbox" name="s[' . esc_attr( $k ) . ']" value="1" ' . checked( (bool) $s[ $k ], true, false ) . '> ' . esc_html( $label ) . '</label>';
-	};
-	echo '<h2>اعلان درخواست‌های جدید</h2><table class="form-table" role="presentation">';
-	$row( 'ایمیل', $cb( 'email_on', 'ارسال ایمیل (با رزومه پیوست)' ) . '<br><textarea name="s[email_to]" rows="2" class="large-text" dir="ltr" placeholder="hr@psb.co.ir">' . esc_textarea( $s['email_to'] ) . '</textarea>', 'هر ایمیل در یک خط. خالی = گیرندگان ایمیل استعلام‌ها (' . implode( '، ', psb_jobs_email_to() ) . ').' );
-	$row( 'بله', $cb( 'bale_on', 'ارسال به بله' ) . '<br><textarea name="s[bale_chats]" rows="2" class="large-text" dir="ltr" placeholder="Chat ID">' . esc_textarea( $s['bale_chats'] ) . '</textarea>', 'از همان ربات بله استعلام‌ها استفاده می‌شود' . ( empty( $rfq['bale']['token'] ) ? ' (توکن هنوز وارد نشده است: استعلام‌ها ← اتصال بات‌ها)' : '' ) . '. Chat ID گروه یا کانال واحد منابع انسانی را وارد کنید؛ خالی = همان چت‌های استعلام.' );
-	$row( 'تلگرام', $cb( 'tg_on', 'ارسال به تلگرام' ) . '<br><textarea name="s[tg_chats]" rows="2" class="large-text" dir="ltr" placeholder="Chat ID">' . esc_textarea( $s['tg_chats'] ) . '</textarea>', 'از همان ربات تلگرام استعلام‌ها استفاده می‌شود' . ( empty( $rfq['telegram']['token'] ) ? ' (توکن هنوز وارد نشده است)' : '' ) . '؛ خالی = همان چت‌های استعلام.' );
-	$row( 'فایل رزومه', $cb( 'send_resume', 'فایل رزومه در بله و تلگرام هم ارسال شود' ) . '<br><label>حداکثر حجم رزومه: <input type="number" min="1" max="20" name="s[max_mb]" value="' . (int) $s['max_mb'] . '" class="small-text"> مگابایت</label>' );
-	echo '</table>';
-	echo '<h2>متن صفحه</h2><table class="form-table" role="presentation">';
-	$row( 'عنوان صفحه', '<input type="text" name="s[title]" value="' . esc_attr( $s['title'] ) . '" class="large-text">' );
-	$row( 'متن معرفی', $ta( 'lead', 3 ) );
-	$row( 'چرا پارس سوئیچ بورد', $ta( 'why', 5 ), 'هر مورد در یک خط: «عنوان | توضیح». فقط ادعاهای واقعی و قابل اثبات.' );
-	$row( 'مراحل جذب', $ta( 'steps', 5 ), 'هر مرحله در یک خط: «عنوان | توضیح».' );
-	$row( 'وقتی آگهی فعالی نیست', $ta( 'empty', 2 ) );
-	$row( 'پیام پس از ثبت', $ta( 'success', 2 ) );
-	$row( 'متن حریم خصوصی فرم', $ta( 'privacy', 2 ) );
-	$row( 'آگهی‌های بسته', $cb( 'show_closed', 'آگهی‌های تکمیل‌ظرفیت یا منقضی با نشان «بسته شد» در صفحه بمانند' ) );
-	echo '</table><p class="submit"><button class="button button-primary">ذخیره تنظیمات</button> ';
-	foreach ( psb_jobs_channel_labels() as $ch => $label ) {
-		echo '<button class="button" name="test" value="' . esc_attr( $ch ) . '">ذخیره و ارسال پیام تست: ' . esc_html( $label ) . '</button> ';
+	echo '<button type="submit" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden" tabindex="-1" aria-hidden="true">ذخیره</button>';
+	echo '<div class="psb-ui-layout"><div class="psb-ui-main">';
+
+	/* 1 — Where résumés go */
+	psb_ui_card_open( 1, 'رزومه‌ها کجا ارسال شوند؟', 'هر رزومه <b>همیشه</b> در پیشخوان ذخیره می‌شود. علاوه بر آن، هر مسیری که روشن کنید یک اعلان با خلاصه درخواست (و در صورت تمایل خود فایل رزومه) دریافت می‌کند. پیشنهاد: ایمیل منابع انسانی + یک گروه جداگانه «رزومه‌ها» در بله.', 'jobs-notify' );
+	$fallback_mail = array_filter( psb_rfq_lines( $rfq['email']['to'] ?? '' ), 'is_email' );
+	echo '<div class="psb-ui-grid2">';
+	// E-mail.
+	echo '<div class="psb-ui-panel"><h3><span>ایمیل</span>' . psb_ui_switch( 's[email_on]', $s['email_on'], 'روشن' ) . '</h3>'; // phpcs:ignore
+	echo $ta( 'email_to', 2, true, 'hr@psb.co.ir' ); // phpcs:ignore
+	echo '<span class="psb-ui-help">هر ایمیل در یک خط؛ رزومه پیوست می‌شود. اکنون به: <b dir="ltr">' . esc_html( implode( '، ', psb_jobs_email_to() ) ) . '</b>' . ( '' === trim( $s['email_to'] ) ? ( $fallback_mail ? ' (گیرندگان ایمیل استعلام‌ها)' : ' (ایمیل مدیر سایت)' ) : '' ) . '</span>';
+	echo '<div class="psb-ui-inline" style="margin-top:8px"><button class="button" name="test" value="email">ذخیره و ارسال تست</button></div></div>';
+	// Bots.
+	foreach ( array( 'bale' => array( 'بله', 'bale_on', 'bale_chats' ), 'telegram' => array( 'تلگرام', 'tg_on', 'tg_chats' ) ) as $ch => $m ) {
+		$has_tok = ! empty( $rfq[ $ch ]['token'] );
+		$eff     = psb_rfq_lines( psb_jobs_bot_cfg( $ch )['chats'] ?? '' );
+		echo '<div class="psb-ui-panel"><h3><span>' . esc_html( $m[0] ) . ( $has_tok ? '' : ' ' . psb_ui_pill( 'ربات وصل نیست', 'bad' ) ) . '</span>' . psb_ui_switch( 's[' . $m[1] . ']', $s[ $m[1] ], 'روشن' ) . '</h3>'; // phpcs:ignore
+		echo $ta( $m[2], 2, true, 'Chat ID گروه منابع انسانی' ); // phpcs:ignore
+		echo '<span class="psb-ui-help">' . ( $has_tok ? 'با همان ربات ' . esc_html( $m[0] ) . ' استعلام‌ها ارسال می‌شود. ' : 'ابتدا توکن ربات را در <a href="' . esc_url( $bots ) . '">اتصال بات‌ها</a> وارد کنید. ' )
+			. ( '' === trim( $s[ $m[2] ] ) ? '<b>خالی = همان گروه استعلام‌های فروش</b> (' . esc_html( $n( count( $eff ) ) ) . ' چت).' : 'اکنون به ' . esc_html( $n( count( $eff ) ) ) . ' چت.' ) . '</span>';
+		echo '<div class="psb-ui-inline" style="margin-top:8px"><button class="button" name="test" value="' . esc_attr( $ch ) . '">ذخیره و ارسال تست</button><button class="button" name="find" value="' . esc_attr( $ch ) . '">پیدا کردن Chat ID</button></div></div>';
 	}
-	echo '</p></form></div>';
+	echo '</div>';
+	echo '<details class="psb-ui-how"><summary>راه‌اندازی پیشنهادی: گروه «رزومه‌ها» در بله (۵ دقیقه)</summary><ol>'
+		. '<li>در بله یک گروه تازه بسازید، مثلاً «رزومه‌ها — پارس سوئیچ بورد»، و افراد منابع انسانی را عضو کنید.</li>'
+		. '<li>ربات بله استعلام‌ها را به گروه اضافه کنید (همان رباتی که درخواست‌های استعلام را می‌فرستد) و آن را ادمین کنید.</li>'
+		. '<li>یک پیام کوتاه، مثلاً «سلام»، در گروه بفرستید.</li>'
+		. '<li>اینجا در کادر بله، «پیدا کردن Chat ID» را بزنید. شناسه گروه (عددی که معمولاً با منفی شروع می‌شود) در پیام بالای صفحه نمایش داده می‌شود.</li>'
+		. '<li>آن عدد را در کادر بله بنویسید، کلید را روشن کنید و «ذخیره و ارسال تست» را بزنید. اگر پیام آزمایشی در گروه آمد، کار تمام است.</li>'
+		. '<li>اگر کادر خالی بماند، رزومه‌ها در همان گروه درخواست‌های فروش ارسال می‌شوند؛ پیشنهاد نمی‌شود، چون اطلاعات متقاضیان شخصی است.</li></ol></details>';
+	psb_ui_field( 'فایل رزومه', $cb( 'send_resume', 'خود فایل رزومه هم در بله و تلگرام ارسال شود', 'خاموش = فقط خلاصه درخواست؛ فایل از پیشخوان دانلود می‌شود.' ) . '<div class="psb-ui-inline">حداکثر حجم رزومه: <input type="number" min="1" max="20" name="s[max_mb]" value="' . (int) $s['max_mb'] . '"> مگابایت</div>' );
+	psb_ui_card_close();
+
+	/* 2 — Page text */
+	psb_ui_card_open( 2, 'متن صفحه همکاری با ما', 'متن‌هایی که بازدیدکننده در صفحه عمومی می‌بیند. فقط ادعاهای واقعی و قابل اثبات بنویسید.', 'jobs-text' );
+	psb_ui_field( 'عنوان صفحه', '<input type="text" name="s[title]" value="' . esc_attr( $s['title'] ) . '" class="w-full">' );
+	psb_ui_field( 'متن معرفی', $ta( 'lead', 3 ), 'زیر عنوان صفحه.' );
+	psb_ui_field( 'چرا پارس سوئیچ بورد', $ta( 'why', 5 ), 'هر مورد در یک خط: <code>عنوان | توضیح</code>' );
+	psb_ui_field( 'مراحل جذب', $ta( 'steps', 5 ), 'هر مرحله در یک خط: <code>عنوان | توضیح</code>' );
+	psb_ui_field( 'وقتی آگهی فعالی نیست', $ta( 'empty', 2 ) );
+	psb_ui_field( 'پیام پس از ارسال', $ta( 'success', 2 ), 'متقاضی پس از ثبت فرم این پیام را می‌بیند.' );
+	psb_ui_field( 'متن حریم خصوصی فرم', $ta( 'privacy', 2 ) );
+	psb_ui_card_close();
+
+	/* 3 — Ads */
+	psb_ui_card_open( 3, 'نمایش آگهی‌ها', 'آگهی پس از رسیدن به تاریخ پایان یا با علامت «تکمیل ظرفیت» بسته می‌شود.', 'jobs-ads' );
+	psb_ui_field( 'آگهی‌های بسته', $cb( 'show_closed', 'آگهی‌های بسته با نشان «بسته شد» در صفحه بمانند', 'خاموش = آگهی بسته از صفحه حذف می‌شود ولی در پیشخوان می‌ماند.' ) );
+	psb_ui_card_close();
+
+	echo '</div><aside class="psb-ui-side"><div class="psb-ui-box psb-ui-save"><button type="submit" class="button button-primary">ذخیره تنظیمات</button></div>';
+	psb_ui_nav(
+		array(
+			array( 'jobs-notify', 'رزومه‌ها کجا ارسال شوند؟', $on ? 'ok' : 'warn' ),
+			array( 'jobs-text', 'متن صفحه' ),
+			array( 'jobs-ads', 'نمایش آگهی‌ها' ),
+		)
+	);
+	echo '<div class="psb-ui-box"><h2>بخش‌های دیگر</h2><ul class="psb-ui-links">'
+		. '<li><a href="' . esc_url( $apps ) . '">درخواست‌ها و رزومه‌های رسیده</a></li>'
+		. '<li><a href="' . esc_url( $ads ) . '">آگهی‌های استخدام</a></li>'
+		. '<li><a href="' . esc_url( admin_url( 'edit-tags.php?taxonomy=psb_job_position&post_type=' . PSB_JOB_CPT ) ) . '">موقعیت‌های شغلی</a></li>'
+		. '<li><a href="' . esc_url( $bots ) . '">اتصال بات‌ها (توکن بله و تلگرام)</a></li>'
+		. '</ul></div></aside></div></form>';
+	psb_ui_close();
 }
