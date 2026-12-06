@@ -244,5 +244,155 @@
 3
 ]
 ]
+},
+{
+"slug": "building-critical",
+"name": "تأسیسات ساختمان و مراکز حساس",
+"color": "slate",
+"icon": "shield",
+"description": "الزامات مبحث ۱۳، کلید محافظ جان، تابلو موتورخانه و چیلر و تابلو برق دیتاسنتر؛ راهنمای تابلو برق برای ساختمان‌ها و مراکز حساس.",
+"pillar": "mabhas-13-switchboard-requirements",
+"posts": [
+[
+"mabhas-13-switchboard-requirements",
+1
+],
+[
+"rcd-residual-current-device",
+2
+],
+[
+"hvac-plant-room-panel",
+3
+],
+[
+"data-center-electrical-panel",
+4
+]
+]
+},
+{
+"slug": "smart-energy",
+"name": "پایش انرژی و تابلو هوشمند",
+"color": "blue",
+"icon": "grid",
+"description": "تابلو برق هوشمند و پایش از راه دور، پاورآنالایزر و اندازه‌گیری انرژی و تابلو ایستگاه شارژ خودروی برقی.",
+"pillar": "smart-switchboard-monitoring",
+"posts": [
+[
+"smart-switchboard-monitoring",
+1
+],
+[
+"power-analyzer-energy-metering",
+2
+],
+[
+"ev-charger-electrical-panel",
+3
+]
+]
+},
+{
+"slug": "design-components",
+"name": "طراحی و مهندسی تابلو",
+"color": "amber",
+"icon": "cog",
+"description": "بدنه و ورق تابلو، محاسبه جریان اتصال کوتاه، انتخاب کنتاکتور و بی‌متال، اینترلاک، انتخاب سطح مقطع کابل و تابلو برای محیط‌های خورنده.",
+"pillar": "switchboard-enclosure-sheet-metal",
+"posts": [
+[
+"switchboard-enclosure-sheet-metal",
+1
+],
+[
+"short-circuit-current-calculation",
+2
+],
+[
+"contactor-overload-relay-selection",
+3
+],
+[
+"electrical-interlock-systems",
+4
+],
+[
+"cable-sizing-switchboard-feeders",
+5
+],
+[
+"harsh-environment-switchboard",
+6
+]
+]
+},
+{
+"slug": "components-guide",
+"name": "قطعات و تجهیزات پرکاربرد تابلو",
+"color": "emerald",
+"icon": "bolt",
+"description": "اجزای تابلو برق، کلید مینیاتوری، فیوز کاردی، رله کنترل فاز، رنگ‌بندی سیم و سکسیونر قابل قطع زیر بار؛ شناخت و انتخاب تجهیزات داخل تابلو.",
+"pillar": "switchboard-components-guide",
+"posts": [
+[
+"switchboard-components-guide",
+1
+],
+[
+"miniature-circuit-breaker-mcb",
+2
+],
+[
+"nh-fuse-and-fuse-types",
+3
+],
+[
+"phase-control-relay",
+4
+],
+[
+"wire-color-codes-switchboard",
+5
+],
+[
+"mv-load-break-switch-disconnector",
+6
+]
+]
+},
+{
+"slug": "special-applications",
+"name": "تابلو برق کاربردهای خاص",
+"color": "violet",
+"icon": "factory",
+"description": "تابلو برق چاه کشاورزی، مرغداری و گلخانه، پست کیوسکی، آسانسور، برق موقت کارگاهی و انتخاب تابلو دیواری یا ایستاده.",
+"pillar": "agricultural-well-pump-panel",
+"posts": [
+[
+"agricultural-well-pump-panel",
+1
+],
+[
+"poultry-greenhouse-electrical-panel",
+2
+],
+[
+"kiosk-substation-compact",
+3
+],
+[
+"elevator-electrical-panel",
+4
+],
+[
+"construction-site-temporary-panel",
+5
+],
+[
+"wall-mounted-vs-floor-standing-panel",
+6
+]
+]
 }
 ]

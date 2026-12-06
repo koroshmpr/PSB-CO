@@ -125,3 +125,11 @@ textarea.op-input { min-height: 88px; resize: vertical; }
 .op-otp .op-form { margin-top: 12px; }
 .op-otp .op-muted { color: var(--muted); }
 .op-main:focus { outline: none; }
+/* Visit stats bars (one series; today in brand red) + share bars */
+.op-bars { display: flex; align-items: flex-end; gap: 2px; height: 120px; direction: ltr; border-bottom: 1px solid var(--line); margin-top: 12px; }
+.op-bar { flex: 1; height: 100%; display: flex; align-items: flex-end; padding: 0; border: 0; background: none; cursor: pointer; min-width: 0; }
+.op-bar i { display: block; width: 100%; background: var(--muted); border-radius: 4px 4px 0 0; }
+.op-bar i.is-today { background: #D60F1A; }
+.op-bar:hover i, .op-bar:focus-visible i { background: var(--text); }
+.op-share { display: block; height: 3px; border-radius: 2px; background: var(--line); margin-top: 4px; }
+.op-share i { display: block; height: 3px; border-radius: 2px; background: var(--muted); }

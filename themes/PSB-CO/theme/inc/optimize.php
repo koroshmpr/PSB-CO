@@ -185,24 +185,16 @@ add_filter(
  * Note: prerendered pages run PHP, so the post-view counter may count hovers.
  */
 function psb_speculation_excludes() {
+	// Keep this list short: Google reads these patterns as URLs («/cart/*», «/*logout*» showed up as 404s in Search
+	// Console, Dec 2026). Pages that do not exist on this catalogue site (cart, checkout, account) are not listed;
+	// logged-in users get no rules at all, so logout / account links never prerender.
 	return array(
-		'/wp-admin/*',
-		'/wp-login.php*',
 		'/wp-json/*',
 		'/*\\?*add-to-cart=*',
 		'/*\\?*_wpnonce=*',
-		'/cart/*',
-		'/checkout/*',
-		'/my-account/*',
-		'/login/*',
-		'/compare/*',
-		'/feed/*',
 		'/*\\?*s=*',
-		'/search/*',
 		'/*\\?*action=*',
-		'/*logout*',
 		'/request-quote/*\\?*',
-		'/wp-content/*',
 	);
 }
 

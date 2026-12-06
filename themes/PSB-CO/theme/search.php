@@ -50,7 +50,7 @@ get_template_part(
 
 		<?php if ( $psb_all ) : ?>
 			<nav class="mt-6 flex gap-2 overflow-x-auto pb-1" aria-label="فیلتر نوع نتیجه">
-				<a class="chip shrink-0 <?php echo 'all' === $psb_type ? 'is-active' : ''; ?>" href="<?php echo esc_url( $psb_url( array() ) ); ?>" <?php echo 'all' === $psb_type ? 'aria-current="page"' : ''; ?>>
+				<a rel="nofollow" class="chip shrink-0 <?php echo 'all' === $psb_type ? 'is-active' : ''; ?>" href="<?php echo esc_url( $psb_url( array() ) ); ?>" <?php echo 'all' === $psb_type ? 'aria-current="page"' : ''; ?>>
 					همه <span class="opacity-70"><?php echo esc_html( psb_fa_num( $psb_all ) ); ?></span>
 				</a>
 				<?php foreach ( $psb_types as $psb_key => $psb_info ) : ?>
@@ -60,7 +60,7 @@ get_template_part(
 						continue;
 					}
 					?>
-					<a class="chip shrink-0 <?php echo $psb_key === $psb_type ? 'is-active' : ''; ?>" href="<?php echo esc_url( $psb_url( array( 'type' => $psb_key ) ) ); ?>" <?php echo $psb_key === $psb_type ? 'aria-current="page"' : ''; ?>>
+					<a rel="nofollow" class="chip shrink-0 <?php echo $psb_key === $psb_type ? 'is-active' : ''; ?>" href="<?php echo esc_url( $psb_url( array( 'type' => $psb_key ) ) ); ?>" <?php echo $psb_key === $psb_type ? 'aria-current="page"' : ''; ?>>
 						<?php echo esc_html( $psb_info[0] ); ?> <span class="opacity-70"><?php echo esc_html( psb_fa_num( $psb_n ) ); ?></span>
 					</a>
 				<?php endforeach; ?>
@@ -107,7 +107,7 @@ get_template_part(
 							$psb_args['type'] = $psb_type;
 						}
 						?>
-						<a class="flex size-10 items-center justify-center rounded-control border text-sm font-bold <?php echo $psb_i === $psb_page ? 'border-foreground bg-foreground text-white' : 'border-line bg-white text-slate-700 hover:border-slate-700'; ?>"
+						<a rel="nofollow" class="flex size-10 items-center justify-center rounded-control border text-sm font-bold <?php echo $psb_i === $psb_page ? 'border-foreground bg-foreground text-white' : 'border-line bg-white text-slate-700 hover:border-slate-700'; ?>"
 							href="<?php echo esc_url( $psb_url( $psb_args ) ); ?>" <?php echo $psb_i === $psb_page ? 'aria-current="page"' : ''; ?>>
 							<?php echo esc_html( psb_fa_num( $psb_i ) ); ?>
 						</a>
@@ -123,7 +123,7 @@ get_template_part(
 				<p class="mt-2 text-sm text-slate-500">املای عبارت را بررسی کنید یا یکی از جستجوهای زیر را امتحان کنید.</p>
 				<div class="mt-5 flex flex-wrap justify-center gap-2">
 					<?php foreach ( psb_search_popular() as $psb_term ) : ?>
-						<a class="chip" href="<?php echo esc_url( add_query_arg( 's', rawurlencode( $psb_term ), home_url( '/' ) ) ); ?>"><?php echo esc_html( $psb_term ); ?></a>
+						<a rel="nofollow" class="chip" href="<?php echo esc_url( add_query_arg( 's', rawurlencode( $psb_term ), home_url( '/' ) ) ); ?>"><?php echo esc_html( $psb_term ); ?></a>
 					<?php endforeach; ?>
 				</div>
 				<div class="mt-6 flex flex-wrap justify-center gap-3">

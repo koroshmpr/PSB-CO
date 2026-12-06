@@ -300,6 +300,8 @@ function psb_panel_boot() {
 			'comments' => current_user_can( 'moderate_comments' ),
 			'forms'    => class_exists( 'GFAPI' ) && ( current_user_can( 'gravityforms_view_entries' ) || current_user_can( 'manage_options' ) ),
 			'cache'    => psb_panel_cache_available() && psb_panel_can_clear_cache(),
+			'stats'    => function_exists( 'psb_stats_report' ) && current_user_can( psb_stats_cap() ),
+			'channels' => function_exists( 'psb_bc_api_get' ) && current_user_can( 'publish_posts' ),
 		),
 		'links'    => array_filter(
 			array(

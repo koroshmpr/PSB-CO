@@ -240,7 +240,7 @@ function psb_live_setup_series() {
 	return $out;
 }
 
-const PSB_LIVE_SERIES_VERSION = 2;
+const PSB_LIVE_SERIES_VERSION = 2; // Bump to 3 after batch 4/5 are scheduled on live (series JSON already lists them).
 
 function psb_live_series_maybe_run() {
 	if ( ! psb_live_setup_is_live() || ! current_user_can( 'manage_options' ) ) {

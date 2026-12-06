@@ -178,8 +178,8 @@
 
 	function render() {
 		var r = route(), s = r[0] || '';
-		drawTabs(s === 'requests' || s === 'content' || s === 'forms' || s === 'settings' ? s : '');
-		var screens = { '': home, requests: r[1] ? requestDetail : requests, content: content, forms: forms, settings: settings };
+		drawTabs(s === 'requests' || s === 'content' || s === 'forms' || s === 'settings' ? s : s === 'channels' ? 'settings' : '');
+		var screens = { '': home, requests: r[1] ? requestDetail : requests, content: content, forms: forms, settings: settings, stats: B.caps.stats ? statsScreen : home, channels: B.caps.channels ? channels : settings };
 		(screens[s] || home)(r[1]);
 		main.focus({ preventScroll: true });
 	}
@@ -208,7 +208,15 @@
 		api('dashboard').then(function (d) {
 			badges = d.badges || {};
 			drawTabs('');
-			var out = [];
+			var out = [], sBox = h('div', null, skel(1));
+			if (B.caps.stats) {
+				out.push(card(['بازدید سایت'], sBox, h('a', { href: B.base + 'stats/', 'data-nav': '', class: 'op-small', text: 'گزارش کامل' })));
+				api('stats', { query: { days: 14 } }).then(function (r) {
+					var t = r.summary.today, y = r.summary.yesterday;
+					fill(sBox, h('div', { class: 'op-grid' }, stat(t.views, 'بازدید امروز'), stat(t.visitors, 'بازدیدکننده امروز'), stat(y.views, 'بازدید دیروز')),
+						bars(r.series), h('p', { class: 'op-small op-muted', style: 'margin:6px 0 0', text: '۷ روز: ' + num(r.summary.week.views) + ' بازدید · ۳۰ روز: ' + num(r.summary.month.views) + ' بازدید' }));
+				}, function (e) { fill(sBox, h('p', { class: 'op-small op-muted', text: e.message })); });
+			}
 			if (d.rfq) {
 				var chips = Object.keys(d.rfq.labels || {}).map(function (k) {
 					return h('a', { class: 'op-chip', href: B.base + 'requests/?status=' + k, 'data-nav': '', style: 'display:inline-flex;align-items:center;text-decoration:none;color:inherit' }, d.rfq.labels[k].label + ' ' + num((d.rfq.status || {})[k]));
@@ -421,6 +429,124 @@
 		}, fail);
 	}
 
+	/* ---------------- stats ---------------- */
+	function bars(series) {
+		var max = 1, last = series.length - 1;
+		series.forEach(function (d) { if (d.views > max) max = d.views; });
+		var cap = h('p', { class: 'op-small op-muted', style: 'margin:4px 0 0;min-height:1.6em', 'aria-live': 'polite' });
+		function show(d) { cap.textContent = d.label + ': ' + num(d.views) + ' بازدید، ' + num(d.visitors) + ' بازدیدکننده'; }
+		var wrap = h('div', { class: 'op-bars' }, series.map(function (d, i) {
+			return h('button', { type: 'button', class: 'op-bar', 'aria-label': d.label + ' ' + num(d.views) + ' بازدید', onclick: function () { show(d); } },
+				h('i', { class: i === last ? 'is-today' : null, style: 'height:' + (d.views ? Math.max(3, d.views / max * 100) : 0) + '%' }));
+		}));
+		show(series[last]);
+		return h('div', null, wrap, h('div', { class: 'op-row op-small op-muted', style: 'margin-top:2px' }, h('span', { text: series[0].label }), h('span', { class: 'op-grow' }), h('span', { text: 'بیشینه ' + num(max) })), cap);
+	}
+	function rankList(rows, total, link) {
+		if (!rows.length) return empty('هنوز داده‌ای ثبت نشده است.');
+		return h('ul', { class: 'op-list' }, rows.map(function (r) {
+			var pct = total ? Math.min(100, Math.round(r.n / total * 100)) : 0;
+			var label = link && r.url ? h('a', { href: r.url, target: '_blank', rel: 'noopener', class: 'op-grow', text: r.label || r.k }) : h('span', { class: 'op-grow', dir: 'auto', text: r.label || r.k });
+			return h('li', null, h('div', { class: 'op-row' }, label, h('b', { text: num(r.n) })), h('span', { class: 'op-share' }, h('i', { style: 'width:' + pct + '%' })));
+		}));
+	}
+	var sDays = 30;
+	function statsScreen() {
+		setTitle('آمار بازدید');
+		var seg = h('div', { class: 'op-seg', role: 'group' }), box = h('div', null, skel(3));
+		fill(main, seg, box);
+		fill(seg, [[7, '۷ روز'], [30, '۳۰ روز'], [90, '۹۰ روز']].map(function (o) {
+			return h('button', { type: 'button', 'aria-pressed': sDays === o[0] ? 'true' : 'false', text: o[1], onclick: function () { sDays = o[0]; statsScreen(); } });
+		}));
+		api('stats', { query: { days: sDays } }).then(function (r) {
+			var S = r.summary, tot = S.range.views, src = 0, dev = 0;
+			r.sources.forEach(function (x) { src += x.n; }); r.devices.forEach(function (x) { dev += x.n; });
+			fill(box,
+				card('خلاصه', h('div', { class: 'op-grid' }, stat(S.today.views, 'امروز'), stat(S.yesterday.views, 'دیروز'), stat(S.week.views, '۷ روز'))),
+				card('بازدید روزانه', [bars(r.series), h('p', { class: 'op-small op-muted', style: 'margin:4px 0 0', text: num(r.days) + ' روز: ' + num(tot) + ' بازدید صفحه، ' + num(S.range.visitors) + ' بازدیدکننده (جمع روزانه). روی هر ستون بزنید.' })]),
+				card('پربازدیدترین صفحه‌ها', rankList(r.pages.slice(0, 10), tot, true)),
+				card('منبع ورود', rankList(r.sources, src)),
+				r.refs.length ? card('سایت‌های ارجاع‌دهنده', rankList(r.refs, src)) : null,
+				card('دستگاه', rankList(r.devices, dev)),
+				r.notfound.length ? card('صفحه‌های پیدانشده (۴۰۴)', rankList(r.notfound, 0)) : null,
+				h('p', { class: 'op-small op-muted', text: 'آمار اختصاصی سایت، بدون کوکی؛ مدیران واردشده و ربات‌ها شمرده نمی‌شوند.' }));
+		}, fail);
+	}
+
+	/* ---------------- channel broadcast ---------------- */
+	var NETS = { telegram: 'تلگرام', bale: 'بله' };
+	var BC_COLORS = { sent: '#15803d', partial: '#d97706', failed: '#b91c1c', queued: '#7c3aed', skip: '#64748b', none: '#64748b' };
+	function channels() {
+		setTitle('انتشار در کانال‌ها');
+		fill(main, skel(3));
+		api('channels').then(draw, fail);
+		function draw(d) {
+			var out = [];
+			out.push(card('ربات‌ها', h('ul', { class: 'op-list' }, d.bots.map(function (b) {
+				return h('li', { class: 'op-row' }, h('span', { class: 'op-grow', text: 'ربات ' + b.label + (b.own ? ' (ربات جداگانه انتشار)' : ' (ربات استعلام‌ها)') }), h('span', { class: b.ready ? 'op-ok' : 'op-bad', text: b.ready ? 'متصل' : 'بدون توکن' }));
+			})), d.admin ? h('a', { href: d.settingsUrl, target: '_blank', rel: 'noopener', class: 'op-small', text: 'تغییر ربات در پیشخوان' }) : null));
+
+			var rows = d.channels.map(function (c) { return { id: c.id, net: c.net, chat: c.chat, name: c.name, on: c.on, url: c.url }; });
+			var list = h('div');
+			function drawRows() {
+				fill(list, rows.length ? rows.map(function (c, i) {
+					var chat = h('input', { class: 'op-input ltr', value: c.chat, placeholder: '@channel', 'aria-label': 'شناسه کانال', oninput: function (e) { c.chat = e.target.value; } });
+					var name = h('input', { class: 'op-input', value: c.name, placeholder: 'نام نمایشی', 'aria-label': 'نام', oninput: function (e) { c.name = e.target.value; } });
+					var net = h('select', { class: 'op-input', 'aria-label': 'پیام‌رسان', onchange: function (e) { c.net = e.target.value; } }, Object.keys(NETS).map(function (k) { return h('option', { value: k, selected: c.net === k ? true : null, text: NETS[k] }); }));
+					var on = h('input', { type: 'checkbox', checked: c.on ? true : null, onchange: function (e) { c.on = e.target.checked ? 1 : 0; } });
+					return h('section', { class: 'op-card', style: 'background:var(--bg)' },
+						h('label', { class: 'op-row', style: 'margin-bottom:6px' }, on, h('span', { class: 'op-grow', text: 'فعال' }), c.url ? ext(c.url, 'کانال') : null),
+						h('div', { style: 'display:grid;gap:6px' }, net, chat, name),
+						h('div', { class: 'op-btns', style: 'margin-top:8px' },
+							c.id ? h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'بررسی اتصال', onclick: function (e) { act(e.currentTarget, api('channels/check', { method: 'POST', body: { id: c.id } })).then(function (r) { toast(r.message, !r.ok); }); } }) : null,
+							h('button', { class: 'op-btn op-btn--sm op-btn--danger', type: 'button', text: 'حذف', onclick: function () { if (confirm('این کانال حذف شود؟')) { rows.splice(i, 1); drawRows(); } } })));
+				}) : empty('هنوز کانالی تعریف نشده است.'));
+			}
+			drawRows();
+			var S = d.settings;
+			function numIn(v, min, max, lab) { return h('input', { class: 'op-input ltr', type: 'number', min: min, max: max, value: v, 'aria-label': lab, style: 'max-width:90px' }); }
+			var auto = h('input', { type: 'checkbox', checked: S.auto ? true : null });
+			var ws = numIn(S.win_start, 0, 23, 'از ساعت'), we = numIn(S.win_end, 1, 24, 'تا ساعت'), gap = numIn(S.gap, 10, 600, 'فاصله'), per = numIn(S.drip_day, 1, 12, 'در روز');
+			if (d.admin) {
+				out.push(card('کانال‌ها', [list,
+					h('div', { class: 'op-btns' }, h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'افزودن کانال', onclick: function () { rows.push({ id: '', net: 'telegram', chat: '', name: '', on: 1 }); drawRows(); } })),
+					h('p', { class: 'op-small op-muted', text: 'ربات باید مدیر (ادمین) کانال با اجازه ارسال پیام باشد. شناسه: ‎@username‎ یا نشانی t.me / ble.ir یا شناسه عددی ‎-100…‎' })]));
+				out.push(card('زمان ارسال', [
+					h('label', { class: 'op-row' }, auto, h('span', { class: 'op-grow', text: 'ارسال خودکار مقاله‌های تازه' })),
+					h('div', { class: 'op-row', style: 'margin-top:8px;flex-wrap:wrap' }, h('span', { text: 'ساعت مجاز: از' }), ws, h('span', { text: 'تا' }), we),
+					h('div', { class: 'op-row', style: 'margin-top:8px' }, h('span', { class: 'op-grow', text: 'فاصله بین دو ارسال (دقیقه)' }), gap),
+					h('div', { class: 'op-row', style: 'margin-top:8px' }, h('span', { class: 'op-grow', text: 'ارسال تدریجی مقاله‌های قبلی در روز' }), per),
+				]));
+				out.push(h('div', { class: 'op-btns', style: 'margin-bottom:12px' }, h('button', { class: 'op-btn op-btn--primary', type: 'button', text: 'ذخیره', onclick: function (e) {
+					var body = { channels: rows.filter(function (c) { return c.chat.trim(); }), auto: auto.checked ? 1 : 0, win_start: +ws.value, win_end: +we.value, gap: +gap.value, drip_day: +per.value };
+					act(e.currentTarget, api('channels', { method: 'POST', body: body }), 'ذخیره شد.').then(function (r) { fill(main, []); draw(r); });
+				} })));
+				var Q = d.queue;
+				out.push(card('ارسال تدریجی مقاله‌های قبلی', [
+					h('p', { class: 'op-small', text: (S.drip_on ? 'در حال اجرا' : 'متوقف') + ' · ' + num(Q.count) + ' مقاله در صف · امروز ' + num(Q.today) + ' ارسال · فاصله ' + num(Q.gap) + ' دقیقه' }),
+					Q.next ? h('p', { class: 'op-small op-muted', text: 'ارسال بعدی: ' + date(Q.next) + (Q.first ? ' — ' + Q.first : '') }) : null,
+					h('div', { class: 'op-btns' },
+						h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'ساخت صف', onclick: function (e) { act(e.currentTarget, api('channels/queue', { method: 'POST', body: { op: 'build' } }), 'صف ساخته شد.').then(draw); } }),
+						S.drip_on ? h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'توقف', onclick: function (e) { act(e.currentTarget, api('channels/queue', { method: 'POST', body: { op: 'stop' } }), 'متوقف شد.').then(draw); } })
+							: h('button', { class: 'op-btn op-btn--sm op-btn--cta', type: 'button', text: 'شروع ارسال تدریجی', onclick: function (e) { if (confirm('ارسال تدریجی مقاله‌های قبلی به کانال‌ها شروع شود؟')) act(e.currentTarget, api('channels/queue', { method: 'POST', body: { op: 'start' } }), 'شروع شد.').then(draw); } }),
+						Q.count ? h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'خالی کردن صف', onclick: function (e) { act(e.currentTarget, api('channels/queue', { method: 'POST', body: { op: 'clear' } }), 'صف خالی شد.').then(draw); } }) : null),
+				]));
+			}
+			out.push(card('مقاله‌های اخیر', h('ul', { class: 'op-list' }, d.posts.map(function (p) {
+				return h('li', null, h('div', { class: 'op-row' }, h('a', { class: 'op-grow op-title', href: p.url, target: '_blank', rel: 'noopener', text: p.title }), h('span', { class: 'op-pill', style: 'background:' + (BC_COLORS[p.status] || '#64748b'), text: p.label })),
+					h('div', { class: 'op-btns', style: 'margin-top:6px' }, h('button', { class: 'op-btn op-btn--sm', type: 'button', text: p.status === 'sent' ? 'ارسال دوباره' : 'ارسال به کانال‌ها', onclick: function (e) {
+						if (!confirm('«' + p.title + '» همین حالا در کانال‌های فعال منتشر شود؟')) return;
+						act(e.currentTarget, api('channels/send', { method: 'POST', body: { post: p.id } })).then(function (r) { toast(r.message, !r.ok); draw(r.state); });
+					} })));
+			}))));
+			out.push(card('آخرین ارسال‌ها', d.recent.length ? h('ul', { class: 'op-list' }, d.recent.map(function (l) {
+				return h('li', null, h('div', { class: 'op-row' }, h('span', { class: 'op-grow op-title', text: l.title }), h('span', { class: l.ok ? 'op-ok' : 'op-bad', text: l.ok ? 'ارسال شد' : 'ناموفق' })),
+					h('div', { class: 'op-small op-muted', text: l.name + ' · ' + ago(l.t) + (l.ok ? '' : ' · ' + l.msg) }), l.url ? ext(l.url, 'مشاهده پیام') : null);
+			})) : empty('هنوز ارسالی انجام نشده است.')));
+			fill(main, out);
+		}
+	}
+
 	var installEvt = null;
 	window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; });
 	function settings() {
@@ -443,6 +569,12 @@
 		if (B.caps.cache) out.push(card('کش صفحات', [h('p', { class: 'op-small op-muted', text: 'پس از تغییر محتوا یا قالب، کش Cache Enabler را خالی کنید تا بازدیدکنندگان نسخه جدید را ببینند.' }), h('button', { class: 'op-btn op-btn--cta', type: 'button', text: 'پاک کردن کامل کش', onclick: function (e) {
 			act(e.currentTarget, api('cache/clear', { method: 'POST' }), 'کش پاک شد.');
 		} })]));
+		var navs = [];
+		if (B.caps.channels) navs.push(['channels/', 'انتشار مقاله‌ها در کانال‌های بله و تلگرام']);
+		if (B.caps.stats) navs.push(['stats/', 'آمار بازدید سایت']);
+		if (navs.length) out.push(card('بخش‌ها', h('ul', { class: 'op-list' }, navs.map(function (l) {
+			return h('li', null, h('a', { class: 'op-row', href: B.base + l[0], 'data-nav': '', style: 'text-decoration:none;color:inherit' }, h('span', { class: 'op-grow', text: l[1] }), icon('back', 18)));
+		}))));
 		var L = B.links || {}, links = [['rfqChannels', 'اتصال بات‌ها و اعلان‌ها (بله/تلگرام)'], ['rfqSettings', 'تنظیمات فرم استعلام'], ['rfqList', 'درخواست‌ها در پیشخوان'], ['ai', 'داشبورد هوش مصنوعی و llms.txt'], ['panel', 'تنظیمات پنل و اپ'], ['comments', 'دیدگاه‌ها در پیشخوان']].filter(function (l) { return L[l[0]]; });
 		links.push(['admin', 'پیشخوان وردپرس'], ['site', 'مشاهده سایت']);
 		out.push(card('میان‌بُرها', h('ul', { class: 'op-list' }, links.map(function (l) {
