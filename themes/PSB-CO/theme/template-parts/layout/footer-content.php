@@ -31,6 +31,21 @@ foreach ( array(
 }
 $psb_creds[] = array( 'url' => home_url( '/about-us/' ), 'label' => 'درباره شرکت' );
 $psb_creds[] = array( 'url' => psb_contact_url(), 'label' => 'تماس با شرکت' );
+if ( function_exists( 'psb_careers_url' ) ) {
+	$psb_creds[] = array( 'url' => psb_careers_url(), 'label' => 'همکاری با ما' );
+}
+
+// Columns are editable in «نمایش ← فهرست‌ها» (locations footer-col-1 / footer-col-2); the lists above are the fallback.
+$psb_col1 = psb_footer_menu( 'footer-col-1' );
+$psb_col2 = psb_footer_menu( 'footer-col-2' );
+$psb_col1_title = $psb_col1 ? $psb_col1[0] : 'محصولات';
+$psb_col2_title = $psb_col2 ? $psb_col2[0] : 'اعتبارنامه‌ها';
+if ( $psb_col1 ) {
+	$psb_products = $psb_col1[1];
+}
+if ( $psb_col2 ) {
+	$psb_creds = $psb_col2[1];
+}
 ?>
 <footer id="footer" class="site-footer on-dark" aria-labelledby="footer-heading">
 	<h2 id="footer-heading" class="sr-only">اطلاعات <?php echo esc_html( $psb_brand ); ?></h2>
@@ -52,16 +67,16 @@ $psb_creds[] = array( 'url' => psb_contact_url(), 'label' => 'تماس با شر
 		</div>
 
 		<!-- Link columns -->
-		<nav class="lg:col-span-2" aria-label="محصولات">
-			<p class="footer-title">محصولات</p>
+		<nav class="lg:col-span-2" aria-label="<?php echo esc_attr( $psb_col1_title ); ?>">
+			<p class="footer-title"><?php echo esc_html( $psb_col1_title ); ?></p>
 			<ul class="footer-links">
 				<?php foreach ( $psb_products as $psb_l ) : ?>
 					<li><a href="<?php echo esc_url( $psb_l['url'] ); ?>"><?php echo esc_html( $psb_l['label'] ); ?></a></li>
 				<?php endforeach; ?>
 			</ul>
 		</nav>
-		<nav class="lg:col-span-2" aria-label="اعتبارنامه‌ها">
-			<p class="footer-title">اعتبارنامه‌ها</p>
+		<nav class="lg:col-span-2" aria-label="<?php echo esc_attr( $psb_col2_title ); ?>">
+			<p class="footer-title"><?php echo esc_html( $psb_col2_title ); ?></p>
 			<ul class="footer-links">
 				<?php foreach ( $psb_creds as $psb_l ) : ?>
 					<li><a href="<?php echo esc_url( $psb_l['url'] ); ?>"><?php echo esc_html( $psb_l['label'] ); ?></a></li>

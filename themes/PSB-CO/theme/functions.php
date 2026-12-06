@@ -85,6 +85,8 @@ if ( ! function_exists( 'bluebox_setup' ) ) :
 				'footerLocationOne' => __( 'Footer Menu 1', 'bluebox' ),
 				'footerLocationTwo' => __( 'Footer Menu 2', 'bluebox' ),
 				'footerLocationThree' => __( 'Footer Menu 3', 'bluebox' ),
+				'footer-col-1' => 'فوتر — ستون ۱ (محصولات)',
+				'footer-col-2' => 'فوتر — ستون ۲ (اعتبارنامه‌ها و شرکت)',
 			)
 		);
 
@@ -336,6 +338,7 @@ foreach ( array(
 	'/inc/seo.php',                            // JSON-LD on top of Rank Math.
 	'/inc/ai-visibility/ai-visibility.php',    // llms.txt, robots AI rules, dashboard.
 	'/inc/rfq/rfq.php',                        // Quote requests + bot notifications.
+	'/inc/careers/careers.php',                // «همکاری با ما»: job ads, positions, applications (needs rfq).
 	'/inc/pwa/pwa.php',                        // Manifest, service worker, install prompt.
 	'/inc/owner-panel/owner-panel.php',        // Mobile admin panel.
 	'/inc/project-records/project-records.php',

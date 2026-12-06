@@ -19,6 +19,7 @@ $psb_social = array( // Same choices as before (template-parts/global/social-lin
 	'telegram'  => 'Telegram',
 	'whatsapp'  => 'WhatsApp',
 	'bale'      => 'Bale',
+	'bale-channel' => 'Bale channel (کانال بله)',
 	'rubika'    => 'Rubika',
 	'linkedin'  => 'LinkedIn',
 	'youtube'   => 'YouTube',

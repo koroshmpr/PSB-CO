@@ -260,6 +260,12 @@ function psb_nav_enrich( &$top ) {
 				$c['icon'] = 'factory';
 			} elseif ( 'project-references' === $path ) {
 				$c['icon'] = 'briefcase';
+			} elseif ( 'careers' === $path ) {
+				$c['icon'] = 'users'; // «همکاری با ما» is a normal item of the Primary menu (editable in نمایش ← فهرست‌ها).
+				if ( ! $c['desc'] && function_exists( 'psb_jobs_open_count' ) ) {
+					$n         = psb_jobs_open_count();
+					$c['desc'] = $n ? psb_fa_num( $n ) . ' فرصت شغلی فعال؛ ارسال رزومه' : 'فرصت‌های شغلی و ارسال رزومه';
+				}
 			} elseif ( 'contact-us' === $path ) {
 				$c['icon'] = 'phone';
 				$c['desc'] = $c['desc'] ? $c['desc'] : 'نشانی دفتر مرکزی، کارخانه و شماره‌ها';
@@ -345,6 +351,7 @@ function psb_nav_url_section( $url ) {
 		'category'           => 'blog',
 		'series'             => 'blog',
 		'about-us'           => 'about',
+		'careers'            => 'about',
 		'contact-us'         => 'contact',
 	);
 	return $map[ $seg ] ?? '';
@@ -371,7 +378,7 @@ function psb_nav_current_section() {
 	if ( is_singular( 'post' ) || is_home() || is_category() || is_tag() || is_tax( 'series' ) || is_page( 'blog' ) ) {
 		return 'blog';
 	}
-	if ( is_page( 'about-us' ) ) {
+	if ( is_page( 'about-us' ) || is_post_type_archive( 'psb_job' ) || is_singular( 'psb_job' ) ) {
 		return 'about';
 	}
 	if ( is_page( 'contact-us' ) ) {
@@ -518,4 +525,27 @@ function psb_nav_teaser( $post, $chars = 90 ) {
 		$text = rtrim( $sp ? mb_substr( $cut, 0, $sp ) : $cut, ' ،,؛:(-' ) . '…';
 	}
 	return $text;
+}
+
+/**
+ * Footer link column from a dashboard menu location («فوتر — ستون ۱ / ۲»): array( title, links ) or null when no
+ * menu is assigned (the footer then keeps its automatic list). Title = menu name without a leading «فوتر — »; one level only.
+ */
+function psb_footer_menu( $location ) {
+	$locations = get_nav_menu_locations();
+	if ( empty( $locations[ $location ] ) ) {
+		return null;
+	}
+	$menu  = wp_get_nav_menu_object( $locations[ $location ] );
+	$items = $menu ? wp_get_nav_menu_items( $menu->term_id ) : array();
+	if ( ! $menu || ! $items ) {
+		return null;
+	}
+	$links = array();
+	foreach ( $items as $item ) {
+		if ( ! $item->menu_item_parent && $item->url ) {
+			$links[] = array( 'url' => $item->url, 'label' => $item->title );
+		}
+	}
+	return $links ? array( trim( preg_replace( '/^فوتر\s*[—–-]\s*/u', '', $menu->name ) ), $links ) : null;
 }

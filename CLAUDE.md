@@ -11,6 +11,7 @@ Reply to the owner in **Persian**. Code, paths and identifiers stay in English.
   - `AI-VISIBILITY.md`: llms.txt and the AI crawler rules.
   - `PWA-PANEL.md`: the PWA and the `/panel/` owner panel.
   - `PERFORMANCE.md`: the Perfmatters replacement, the login guard and the DB cleanup.
+  - `CAREERS.md`: «همکاری با ما» (job ads, positions, applications, notifications, editable footer menus).
 - Local working tools, notes and data are in `.dev/` (gitignored; see `.dev/README.md`).
 - **Never read** built or vendor files: `theme/style.css`, `theme/js/*.min.js`, `node_modules/`, `plugins/`, `uploads/`. Search with `grep -rn` inside `themes/PSB-CO/{theme,tailwind,javascript}` instead.
 
@@ -40,6 +41,7 @@ wp-content/                 ← git repo root (github koroshmpr/PSB-CO, branch m
 | `seo.php` | JSON-LD on top of Rank Math (Organization; catalogue items without a price as Service, not Product; FAQ, Breadcrumb; DigitalDocument for approvals/tests) |
 | `ai-visibility/` | `/llms.txt`, `/llms-full.txt`, `/llms/<id>.md`, `/ai.txt`, robots AI rules, dashboard, bot log |
 | `rfq/` | Quote wizard (`page-request-quote.php`), CPT `psb_rfq`, REST `psb/v1/rfq*`, Bale/Telegram/WhatsApp/email/SMS, tracking code `PSB-<jalali year>-NNNN` |
+| `careers/` | «همکاری با ما»: CPT `psb_job` (archive `/careers/`), positions taxonomy `psb_job_position`, private `psb_job_app`, REST `psb/v1/careers/apply`, e-mail/Bale/Telegram via the RFQ bots |
 | `pwa/` | `/manifest.webmanifest`, `/sw.js`, `/pwa-offline/` |
 | `owner-panel/` | `/panel/` mobile admin with 180-day sessions |
 | `project-records/` | CPT `project_record` («سوابق اجرایی»), CSV importer that drops restricted projects, `/project-references/` |
@@ -48,7 +50,7 @@ wp-content/                 ← git repo root (github koroshmpr/PSB-CO, branch m
 | `post-type-functions/` | Series taxonomy, TOC, letters CPT `customer_letter`, inner helpers (`psb_lat*`, catalogue statuses) |
 | `product/` | Woo tweaks, shop actions, `psb_product_quote_url()` |
 
-**CPTs:** `type-test`, `certificates`, `confirmation`, `portfolio`, `services`, `customer_letter`, `project_record`, `psb_rfq`. **Taxonomy:** `series`.
+**CPTs:** `type-test`, `certificates`, `confirmation`, `portfolio`, `services`, `customer_letter`, `project_record`, `psb_rfq`, `psb_job`, `psb_job_app`. **Taxonomies:** `series`, `psb_job_position`.
 
 ## Commands
 ```bash

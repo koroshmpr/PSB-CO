@@ -201,6 +201,7 @@ function psb_social_label( $name ) {
 	$labels = array(
 		'whatsapp'  => 'واتساپ',
 		'bale'      => 'بله',
+		'bale-channel' => 'کانال بله',
 		'instagram' => 'اینستاگرام',
 		'telegram'  => 'تلگرام',
 		'linkedin'  => 'لینکدین',
