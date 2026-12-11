@@ -160,6 +160,9 @@ self.addEventListener('fetch', (e) => {
 	if (req.method !== 'GET') return;
 	const url = new URL(req.url);
 	const nav = req.mode === 'navigate';
+	// Keep the navigation preload alive for the whole event, whichever branch answers (Chrome logs
+	// «preload request was cancelled before preloadResponse settled» otherwise).
+	if (nav && e.preloadResponse) e.waitUntil(Promise.resolve(e.preloadResponse).catch(() => null));
 	if (url.origin !== self.location.origin || bypassed(url) || url.pathname.indexOf(CFG.home) !== 0) {
 		if (nav) e.respondWith(passThrough(e));
 		return;
