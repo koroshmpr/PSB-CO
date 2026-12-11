@@ -119,7 +119,7 @@ while ( have_posts() ) :
 					<?php if ( $psb_images ) : ?>
 						<div class="eq-thumbs" aria-label="تصاویر واقعی کالا">
 							<?php foreach ( array_slice( $psb_images, 0, 4 ) as $psb_n => $psb_iid ) : ?>
-								<button type="button" class="eq-thumb" data-lightbox="<?php echo esc_url( wp_get_attachment_image_url( $psb_iid, 'full' ) ); ?>" data-lightbox-title="<?php echo esc_attr( $psb_title ); ?>" data-lightbox-group="eq-photos">
+								<button type="button" class="eq-thumb" data-lightbox="<?php echo esc_url( wp_get_attachment_image_url( $psb_iid, 'full' ) ); ?>" data-lightbox-title="<?php echo esc_attr( $psb_title ); ?>" data-lightbox-group="eq-photos" data-lightbox-nofull>
 									<?php echo psb_image( $psb_iid, 'thumbnail', array( 'alt' => $psb_title . ' — عکس واقعی ' . psb_fa_num( $psb_n + 1 ), 'class' => 'size-full object-cover' ) ); // phpcs:ignore ?>
 								</button>
 							<?php endforeach; ?>

@@ -3,7 +3,7 @@
  * Products (spec v2 §5.3): alt background, 3 product cards (4:3 photo, kicker, H3, 2-line text,
  * 2 spec rows, «مشخصات فنی» link + secondary «استعلام قیمت»). Mobile: scroll-snap rail (84%).
  * Spec rows are verified facts per product line (filter: psb_home_product_specs).
- * Cards = switchboards only; stock items («تجهیزات و قطعات برق») get the slim band under them.
+ * Cards = 3 random switchboards (changes per visit); stock items («تجهیزات و قطعات برق») get the slim band under them.
  */
 $psb_eq_root = function_exists( 'psb_eq_root_term' ) ? psb_eq_root_term() : null;
 $psb_q       = new WP_Query(
@@ -12,10 +12,7 @@ $psb_q       = new WP_Query(
 		'post_status'    => 'publish',
 		'posts_per_page' => 3,
 		'no_found_rows'  => true,
-		'orderby'        => array(
-			'menu_order' => 'ASC',
-			'date'       => 'DESC',
-		),
+		'orderby'        => 'rand', // owner: a different set on each visit.
 		'tax_query'      => $psb_eq_root ? array( array( 'taxonomy' => 'product_cat', 'terms' => array( (int) $psb_eq_root->term_id ), 'operator' => 'NOT IN', 'include_children' => true ) ) : array(), // phpcs:ignore
 	)
 );

@@ -173,6 +173,7 @@ function psb_project_letters( $project_id, $limit = 6 ) {
 /* -------------------------------------------------------------------------
  * Lightbox (one shared native <dialog>, ~1 KB of vanilla JS, printed only when used)
  * Trigger: <button type="button" data-lightbox="{full image url}" data-lightbox-title="…" data-lightbox-pdf="{url}">
+ * No «اندازه اصلی» link: add data-lightbox-nofull to the trigger.
  * Gallery: give the triggers the same data-lightbox-group="…" to browse them (arrows, keys, swipe, counter).
  * ---------------------------------------------------------------------- */
 
@@ -206,7 +207,7 @@ function psb_lightbox_markup() {
 	   ← / → keys (RTL: ← = next) and a swipe; «۳ از ۸» counter. */
 	(function(){var d=document.getElementById('psb-lightbox');if(!d||!d.showModal)return;var img=d.querySelector('img'),t=d.querySelector('#psb-lightbox-title'),pdf=d.querySelector('[data-lightbox-pdf-link]'),full=d.querySelector('[data-lightbox-full]'),cnt=d.querySelector('[data-lightbox-count]'),pv=d.querySelector('[data-lightbox-prev]'),nx=d.querySelector('[data-lightbox-next]'),list=[],idx=0,x0=null;
 	var fa=function(n){return String(n).replace(/\d/g,function(c){return '۰۱۲۳۴۵۶۷۸۹'[c];});};
-	function show(i){idx=(i+list.length)%list.length;var b=list[idx],u=b.getAttribute('data-lightbox');img.src=u;img.alt=b.getAttribute('data-lightbox-title')||'';img.removeAttribute('width');img.removeAttribute('height');t.textContent=b.getAttribute('data-lightbox-title')||'';full.href=u;var p=b.getAttribute('data-lightbox-pdf');pdf.classList.toggle('hidden',!p);if(p)pdf.href=p;var many=list.length>1;[pv,nx,cnt].forEach(function(el){el.classList.toggle('hidden',!many);});if(many)cnt.textContent=fa(idx+1)+' از '+fa(list.length);}
+	function show(i){idx=(i+list.length)%list.length;var b=list[idx],u=b.getAttribute('data-lightbox');img.src=u;img.alt=b.getAttribute('data-lightbox-title')||'';img.removeAttribute('width');img.removeAttribute('height');t.textContent=b.getAttribute('data-lightbox-title')||'';full.href=u;var nf=b.hasAttribute('data-lightbox-nofull');full.classList.toggle('hidden',nf);var p=b.getAttribute('data-lightbox-pdf');pdf.classList.toggle('hidden',!p);if(p)pdf.href=p;full.parentNode.classList.toggle('hidden',nf&&!p);var many=list.length>1;[pv,nx,cnt].forEach(function(el){el.classList.toggle('hidden',!many);});if(many)cnt.textContent=fa(idx+1)+' از '+fa(list.length);}
 	document.addEventListener('click',function(e){var b=e.target.closest('[data-lightbox]');if(b&&!d.contains(b)){e.preventDefault();var g=b.getAttribute('data-lightbox-group');list=g?Array.prototype.slice.call(document.querySelectorAll('[data-lightbox-group="'+(window.CSS&&CSS.escape?CSS.escape(g):g)+'"]')):[b];show(Math.max(0,list.indexOf(b)));d.showModal();return;}
 	if(e.target.closest('[data-lightbox-prev]')){show(idx-1);return;}if(e.target.closest('[data-lightbox-next]')){show(idx+1);return;}
 	if(e.target.closest('[data-lightbox-close]')||e.target===d){d.close();}});

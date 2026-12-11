@@ -65,7 +65,7 @@
 	}
 	function render(sent) {
 		var n = list.length, total = list.reduce(function (a, x) { return a + x.qty; }, 0);
-		var text = n ? 'لیست استعلام: ' + fa(n) + ' قلم' + (total !== n ? '، ' + fa(total) + ' عدد' : '') : (document.getElementById('models') ? 'مدل را انتخاب و به لیست اضافه کنید' : 'لیست استعلام خالی است');
+		var text = n ? 'لیست استعلام: ' + fa(n) + ' قلم' : (document.getElementById('models') ? 'مدل را انتخاب و به لیست اضافه کنید' : 'لیست استعلام خالی است');
 		$$('[data-eq-bar-text]').forEach(function (e) { if (e.textContent !== text) { e.textContent = text; if (!quiet) bump(e); } });
 		$$('[data-eq-bar]').forEach(function (b) { b.classList.toggle('has-items', n > 0); });
 		$$('[data-eq-sidelist]').forEach(function (b) { b.hidden = !n; });

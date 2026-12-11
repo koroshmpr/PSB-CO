@@ -1,7 +1,7 @@
 <?php
 /**
- * Home page: «تجهیزات و قطعات برق» under the switchboard cards — small cards of 4 stock items (taken in turn
- * from each equipment category) + links to the categories. Mobile: scroll-snap rail.
+ * Home page: «تجهیزات و قطعات برق» under the switchboard cards — small cards of 4 random stock items (taken in turn
+ * from each equipment category, so the kinds stay mixed) + links to the categories. Mobile: scroll-snap rail.
  *
  * @package PSB-CO
  */
@@ -22,7 +22,7 @@ foreach ( $psb_cats as $psb_c ) {
 			'post_status' => 'publish',
 			'numberposts' => 4,
 			'fields'      => 'ids',
-			'orderby'     => array( 'menu_order' => 'ASC', 'title' => 'ASC' ),
+			'orderby'     => 'rand', // owner: a different set on each visit.
 			'tax_query'   => array( array( 'taxonomy' => 'product_cat', 'terms' => $psb_c[0]->term_id ) ), // phpcs:ignore
 		)
 	);
@@ -38,6 +38,7 @@ for ( $psb_i = 0; count( $psb_ids ) < 4 && $psb_i < 4; $psb_i++ ) {
 if ( ! $psb_ids ) {
 	return;
 }
+shuffle( $psb_ids ); // still one of each kind, in a random order.
 ?>
 <section class="eq-home" aria-labelledby="eq-home-title">
 	<div class="eq-home-head">

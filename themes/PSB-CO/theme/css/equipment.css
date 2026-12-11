@@ -193,7 +193,7 @@
 	.sticky-cta.eq-bar.has-items { display: flex; right: 1.5rem; left: auto; bottom: 1.5rem; inline-size: auto; max-inline-size: 30rem; border: 1px solid var(--eq-line-strong); border-radius: 8px; padding: .6rem .6rem .6rem 1rem; box-shadow: 0 8px 24px rgba(20, 23, 28, .12); gap: 1rem; }
 }
 /* Room for the floating bar inside the (dark) footer, not as body padding (that showed a white band). */
-@media (width >= 64rem) { body:has(.eq-bar.has-items) #footer { padding-bottom: 6.5rem; } }
+@media (width >= 64rem) { body:has(.eq-bar.has-items):not(:has(.eq-side)) #footer { padding-bottom: 6.5rem; } } /* pages with the side column show no floating bar */
 
 
 /* Drawer */
@@ -447,3 +447,9 @@ html.eq-lock { overflow: hidden; }
 .eq-clear[hidden] { display: none; }
 .eq-clear:hover, .eq-clear:focus-visible { color: #D60F1A; border-color: #D60F1A; }
 .eq-side-list .eq-clear { inline-size: 2.25rem; block-size: 2.25rem; }
+/* Phones: no room reserved for the inquiry bar while it is hidden (empty list, not an item page). */
+@media (width < 64rem) {
+	body:has(.sticky-cta.eq-bar:not(.has-items):not(.eq-bar--single)),
+	body.has-tabbar:has(.sticky-cta.eq-bar:not(.has-items):not(.eq-bar--single)) { padding-bottom: var(--tabbar-offset, 0px); }
+	.sticky-cta.eq-bar .btn { padding-inline: 1rem; }
+}
