@@ -4,10 +4,11 @@ Theme Name: PSB-CO
 Theme URI: https://psb.co.ir/
 Author: korosh mpr
 Author URI: https://kmpr.ir/
-Description: Pars Switch Board (پارس سوئیچ بورد) corporate theme — Tailwind 4, WooCommerce catalogue and ACF.
-Version: 1.0.0
-Tested up to: 6.8
-Requires PHP: 7.4
+Description: قالب اختصاصی وب‌سایت شرکت تولیدی و صنعتی پارس سوئیچ بورد (Pars Switch Board)، سازنده تابلو برق فشار ضعیف و متوسط از ۱۳۵۵. کاتالوگ محصولات بدون قیمت روی ووکامرس، درخواست استعلام قیمت، سوابق اجرایی، تأییدیه‌ها و تست‌ها، همکاری با ما، انتشار خودکار مقاله‌ها در کانال‌های بله و تلگرام، آمار بازدید، PWA و پنل موبایل مدیریت.
+Version: 2.0.0
+Tested up to: 7.2
+Requires at least: 6.5
+Requires PHP: 8.1
 License: GNU General Public License v2 or later
 License URI: LICENSE
 Text Domain: bluebox
