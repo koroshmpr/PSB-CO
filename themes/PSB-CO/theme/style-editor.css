@@ -5548,12 +5548,17 @@ html.vt-back::view-transition-new(main) {
   }
   .cat-groups {
     display: grid;
+    min-width: calc(var(--spacing) * 0);
+    grid-template-columns: minmax(0,1fr);
     gap: calc(var(--spacing) * 4);
   }
   @media (width >= 64rem) {
     .cat-groups {
       gap: calc(var(--spacing) * 8);
     }
+  }
+  .cat-group {
+    min-width: calc(var(--spacing) * 0);
   }
   .cat-group-head {
     margin-bottom: calc(var(--spacing) * 2);

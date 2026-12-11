@@ -154,7 +154,8 @@
 	.sticky-cta.eq-bar { display: none; }
 	.sticky-cta.eq-bar.has-items { display: flex; right: 1.5rem; left: auto; bottom: 1.5rem; inline-size: auto; max-inline-size: 30rem; border: 1px solid var(--eq-line-strong); border-radius: 8px; padding: .6rem .6rem .6rem 1rem; box-shadow: 0 8px 24px rgba(20, 23, 28, .12); gap: 1rem; }
 }
-@media (width >= 64rem) { body:has(.eq-bar.has-items) { padding-bottom: 6rem; } }
+/* Room for the floating bar inside the (dark) footer, not as body padding (that showed a white band). */
+@media (width >= 64rem) { body:has(.eq-bar.has-items) #footer { padding-bottom: 6.5rem; } }
 
 
 /* Drawer */

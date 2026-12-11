@@ -38,7 +38,8 @@ function psb_eq_text( $key ) {
 
 /** Destinations of equipment inquiry lists (empty field = the RFQ default destination). */
 function psb_eq_route() {
-	$def = array( 'bale' => '@psbrequests', 'telegram' => '@psbrequests', 'email' => '' );
+	// Defaults until the dashboard field is saved: Bale → «فروش کالا سایت» (5298938833, owner 2026-12-11), Telegram → @psbrequests.
+	$def = array( 'bale' => '5298938833', 'telegram' => '@psbrequests', 'email' => '' );
 	$r   = get_option( 'psb_eq_route', null );
 	return is_array( $r ) ? array_merge( $def, array_intersect_key( $r, $def ) ) : $def;
 }

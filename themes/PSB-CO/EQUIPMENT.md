@@ -25,7 +25,7 @@ Nothing about individual products is in the theme code.
 - **Product edit screen → box «تجهیزات: مشخصات و مدل‌ها»:** switch on/off, table type, brand, series, condition, delivery, illustration, rows (add / remove / edit every column, status, price). «افزودن کالای تازه» on the section page opens a new product with the box switched on.
 - **«محصولات ← تجهیزات و قطعات»:**
   1. price + status of every model in one table;
-  2. **destinations of equipment inquiries** (option `psb_eq_route`: Bale chats, Telegram chats, e-mails; default `@psbrequests`; empty = the RFQ default) — same bots as «استعلام‌ها»;
+  2. **destinations of equipment inquiries** (option `psb_eq_route`: Bale chats, Telegram chats, e-mails; default Bale `5298938833` («فروش کالا سایت»), Telegram `@psbrequests`; empty = the RFQ default) — same bots as «استعلام‌ها»;
   3. section texts (option `psb_eq_texts`: table lead, notes under the table, band label, drawer lead, default condition/delivery);
   4. one-time **package import** (ZIP: `catalog.json` + `images/*.jpg`). New products get the chosen status (draft by default). Existing products (matched by `_psb_eq_src`) are never overwritten: only new rows and, when the product has no photo yet, photos are added.
 - Woo stock status and regular price are synced from the rows (`psb_eq_sync_product()`): `instock` when any model is in stock, regular price = lowest priced model (catalogue mode still hides Woo's price HTML; the theme prints prices itself).

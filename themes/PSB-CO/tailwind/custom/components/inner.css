@@ -507,8 +507,13 @@
 		@apply mb-4 hidden text-xs font-semibold tracking-wide text-slate-500 lg:block;
 	}
 
+	/* minmax(0,1fr) + min-w-0: a group never grows to its chip row's width (the row scrolls instead). */
 	.cat-groups {
-		@apply grid gap-4 lg:gap-8;
+		@apply grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:gap-8;
+	}
+
+	.cat-group {
+		@apply min-w-0;
 	}
 
 	.cat-group-head {
