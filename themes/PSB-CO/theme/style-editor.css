@@ -2909,6 +2909,7 @@ blockquote {
     align-items: center;
     gap: calc(var(--spacing) * 6);
     overflow-x: auto;
+    overflow-y: hidden;
     padding-inline: var(--spacing-gutter);
   }
   @media (width >= 64rem) {
@@ -2970,6 +2971,7 @@ blockquote {
     --tw-scroll-snap-strictness: mandatory;
     gap: calc(var(--spacing) * 3);
     overflow-x: auto;
+    overflow-y: hidden;
     padding-inline: var(--spacing-gutter);
     padding-bottom: calc(var(--spacing) * 2);
   }
@@ -3037,6 +3039,7 @@ blockquote {
     --tw-scroll-snap-strictness: mandatory;
     gap: calc(var(--spacing) * 3);
     overflow-x: auto;
+    overflow-y: hidden;
     padding-inline: var(--spacing-gutter);
     padding-bottom: calc(var(--spacing) * 2);
   }
@@ -4464,6 +4467,15 @@ html.vt-back::view-transition-new(main) {
     animation: none !important;
   }
 }
+.snap-x > .card, .snap-x > li > .card {
+  height: auto;
+  align-self: stretch;
+}
+@media (width < 64rem) {
+  .js .snap-x > [data-reveal],	.js .proj-rail > [data-reveal],	.js .snap-x > [data-aos],	.js .proj-rail > [data-aos] {
+    transform: none;
+  }
+}
 @layer components {
   .lat {
     font-family: var(--font-latin, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
@@ -4525,6 +4537,7 @@ html.vt-back::view-transition-new(main) {
     display: flex;
     gap: calc(var(--spacing) * 6);
     overflow-x: auto;
+    overflow-y: hidden;
     scrollbar-width: none;
   }
   .subnav-list::-webkit-scrollbar {
@@ -4975,6 +4988,7 @@ html.vt-back::view-transition-new(main) {
     --tw-scroll-snap-strictness: mandatory;
     gap: calc(var(--spacing) * 3);
     overflow-x: auto;
+    overflow-y: hidden;
     padding-inline: var(--spacing-gutter);
     padding-bottom: calc(var(--spacing) * 2);
     list-style: none;
@@ -5016,6 +5030,7 @@ html.vt-back::view-transition-new(main) {
     --tw-scroll-snap-strictness: mandatory;
     gap: calc(var(--spacing) * 3);
     overflow-x: auto;
+    overflow-y: hidden;
     padding-inline: var(--spacing-gutter);
     padding-bottom: calc(var(--spacing) * 2);
   }
@@ -5457,6 +5472,7 @@ html.vt-back::view-transition-new(main) {
     display: flex;
     gap: calc(var(--spacing) * 6);
     overflow-x: auto;
+    overflow-y: hidden;
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 1px;
     border-color: var(--color-line);
@@ -5867,6 +5883,7 @@ html.vt-back::view-transition-new(main) {
     display: flex;
     gap: calc(var(--spacing) * 2);
     overflow-x: auto;
+    overflow-y: hidden;
     padding-inline: calc(var(--spacing) * 4);
     padding-bottom: calc(var(--spacing) * 1);
   }
@@ -6151,6 +6168,7 @@ html.vt-back::view-transition-new(main) {
     display: flex;
     gap: calc(var(--spacing) * 1);
     overflow-x: auto;
+    overflow-y: hidden;
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 1px;
     border-color: var(--color-line);
@@ -8841,6 +8859,9 @@ html.vt-back::view-transition-new(main) {
 }
 .overflow-y-auto {
   overflow-y: auto;
+}
+.overflow-y-hidden {
+  overflow-y: hidden;
 }
 .overflow-y-scroll {
   overflow-y: scroll;

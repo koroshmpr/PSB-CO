@@ -179,3 +179,21 @@ html.vt-back::view-transition-new(main) {
 		animation: none !important;
 	}
 }
+
+/* Horizontal card rails (phones/tablets): cards stretch to the tallest one in the row (h-full on a flex item
+   resolved to the content height, so a card with less data was shorter), and off-screen cards only fade in —
+   the 18px rise left them lower than the others and gave the rail a vertical scroll. */
+.snap-x > .card,
+.snap-x > li > .card {
+	height: auto;
+	align-self: stretch;
+}
+
+@media (width < 64rem) {
+	.js .snap-x > [data-reveal],
+	.js .proj-rail > [data-reveal],
+	.js .snap-x > [data-aos],
+	.js .proj-rail > [data-aos] {
+		transform: none;
+	}
+}

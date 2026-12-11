@@ -776,7 +776,7 @@
 
 	/* ---------------- Home: issuer strip (one row, never wraps) ---------------- */
 	.issuer-row {
-		@apply -mx-[var(--spacing-gutter)] flex flex-nowrap items-center gap-6 overflow-x-auto px-[var(--spacing-gutter)] lg:mx-0 lg:justify-between lg:gap-4 lg:px-0;
+		@apply -mx-[var(--spacing-gutter)] flex flex-nowrap items-center gap-6 overflow-x-auto overflow-y-hidden px-[var(--spacing-gutter)] lg:mx-0 lg:justify-between lg:gap-4 lg:px-0;
 		scrollbar-width: none;
 	}
 
@@ -794,7 +794,7 @@
 
 	/* ---------------- Home: projects rail (phones: 1.2 cards per view, swipe) ---------------- */
 	.proj-rail {
-		@apply -mx-[var(--spacing-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--spacing-gutter)] pb-2 md:mx-0 md:grid md:snap-none md:gap-6 md:overflow-visible md:px-0 md:pb-0;
+		@apply -mx-[var(--spacing-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden px-[var(--spacing-gutter)] pb-2 md:mx-0 md:grid md:snap-none md:gap-6 md:overflow-visible md:px-0 md:pb-0;
 		scroll-padding-inline: var(--spacing-gutter);
 		scrollbar-width: none;
 	}
@@ -809,7 +809,7 @@
 
 	/* ---------------- Home: certificates rail ---------------- */
 	.cert-rail {
-		@apply -mx-[var(--spacing-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--spacing-gutter)] pb-2 lg:mx-0 lg:grid lg:snap-none lg:grid-cols-4 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0;
+		@apply -mx-[var(--spacing-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden px-[var(--spacing-gutter)] pb-2 lg:mx-0 lg:grid lg:snap-none lg:grid-cols-4 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0;
 		scroll-padding-inline: var(--spacing-gutter);
 		scrollbar-width: none;
 	}

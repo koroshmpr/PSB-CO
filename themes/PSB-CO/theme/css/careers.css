@@ -32,7 +32,7 @@
 .jobs-type-select { padding-inline-start: .875rem; }
 .jobs-search-input:hover, .jobs-type-select:hover { border-color: var(--jb-icon); }
 .jobs-search-input:focus-visible, .jobs-type-select:focus-visible { outline: 2px solid var(--jb-red); outline-offset: 2px; border-color: var(--jb-fg); }
-.jobs-chips { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; margin-bottom: 1.5rem; scrollbar-width: thin; }
+.jobs-chips { display: flex; gap: .5rem; overflow-x: auto; overflow-y: hidden; padding-bottom: .25rem; margin-bottom: 1.5rem; scrollbar-width: thin; }
 
 /* ---------- Job card ---------- */
 .jobs-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }

@@ -28,7 +28,7 @@ get_template_part(
 <section class="container py-section" aria-labelledby="projects-list-title">
 	<h2 id="projects-list-title" class="sr-only">فهرست پروژه‌ها</h2>
 	<?php if ( ! is_wp_error( $psb_terms ) && count( $psb_terms ) > 1 ) : ?>
-		<nav class="mb-8 flex gap-2 overflow-x-auto pb-1" aria-label="دسته‌بندی پروژه‌ها">
+		<nav class="mb-8 flex gap-2 overflow-x-auto overflow-y-hidden pb-1" aria-label="دسته‌بندی پروژه‌ها">
 			<a class="chip shrink-0" href="<?php echo esc_url( psb_archive_url( 'portfolio', '/portfolios/' ) ); ?>" <?php echo $psb_term ? '' : 'aria-current="page" aria-pressed="true"'; ?>>همه پروژه‌ها</a>
 			<?php foreach ( $psb_terms as $psb_t ) : ?>
 				<?php $psb_on = $psb_term && (int) $psb_term->term_id === (int) $psb_t->term_id; ?>

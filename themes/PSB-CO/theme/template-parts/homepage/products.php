@@ -65,7 +65,7 @@ $psb_specs_for = function ( $title ) {
 			)
 		);
 		?>
-		<div class="-mx-[var(--spacing-gutter)] flex snap-x snap-mandatory gap-4 overflow-x-auto px-[var(--spacing-gutter)] [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0">
+		<div class="-mx-[var(--spacing-gutter)] flex snap-x snap-mandatory gap-4 overflow-x-auto overflow-y-hidden px-[var(--spacing-gutter)] [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0">
 			<?php
 			while ( $psb_q->have_posts() ) :
 				$psb_q->the_post();
