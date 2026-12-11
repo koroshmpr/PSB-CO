@@ -6741,6 +6741,11 @@ html.vt-back::view-transition-new(main) {
   body:has(.sticky-cta),	body.has-tabbar:has(.sticky-cta) {
     padding-bottom: calc(var(--tabbar-offset, 0px) + 4.5rem + env(safe-area-inset-bottom));
   }
+  @media (width < 48rem) {
+    body.has-tabbar .sticky-cta {
+      padding-bottom: 0.5rem;
+    }
+  }
   body:has(.series-bar),	body.has-tabbar:has(.series-bar) {
     padding-bottom: calc(var(--tabbar-offset, 0px) + 4.25rem);
   }

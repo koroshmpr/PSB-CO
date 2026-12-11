@@ -994,6 +994,14 @@
 		padding-bottom: calc(var(--tabbar-offset, 0px) + 4.5rem + env(safe-area-inset-bottom));
 	}
 
+	/* Above the floating tab bar the safe area is already in --tabbar-offset: no second inset inside the bar
+	   (it showed as an empty strip under the bar on iPhones). */
+	@media (width < 48rem) {
+		body.has-tabbar .sticky-cta {
+			padding-bottom: 0.5rem;
+		}
+	}
+
 	body:has(.series-bar),
 	body.has-tabbar:has(.series-bar) {
 		padding-bottom: calc(var(--tabbar-offset, 0px) + 4.25rem);

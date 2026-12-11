@@ -451,5 +451,11 @@ html.eq-lock { overflow: hidden; }
 @media (width < 64rem) {
 	body:has(.sticky-cta.eq-bar:not(.has-items):not(.eq-bar--single)),
 	body.has-tabbar:has(.sticky-cta.eq-bar:not(.has-items):not(.eq-bar--single)) { padding-bottom: var(--tabbar-offset, 0px); }
-	.sticky-cta.eq-bar .btn { padding-inline: 1rem; }
+	/* compact on phones: text, button and × fit a 320–360px screen without cutting «لیست استعلام: ۱ قلم» */
+	.sticky-cta.eq-bar { gap: .5rem; min-block-size: 3.5rem; padding-inline: .75rem; }
+	.sticky-cta.eq-bar .eq-bar-text { font-size: .8125rem; gap: .35rem; }
+	.sticky-cta.eq-bar .eq-bar-text svg { inline-size: 1.125rem; block-size: 1.125rem; }
+	.sticky-cta.eq-bar .eq-bar-acts { gap: .35rem; }
+	.sticky-cta.eq-bar .btn { min-block-size: 2.375rem; padding-inline: .8rem; font-size: .8125rem; }
+	.sticky-cta.eq-bar .eq-clear { inline-size: 2.375rem; block-size: 2.375rem; }
 }
