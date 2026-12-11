@@ -47,6 +47,9 @@ function psb_http_breaker_applies( $url ) {
  * visitors and background checks.
  */
 function psb_http_breaker_user_action() {
+	if ( defined( 'PSB_CLI_UPDATE' ) && PSB_CLI_UPDATE ) {
+		return true; // tools/cli-update.php (cron, command line).
+	}
 	if ( ! is_admin() || ! function_exists( 'current_user_can' ) || ! current_user_can( 'update_plugins' ) ) {
 		return false;
 	}

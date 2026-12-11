@@ -9,6 +9,7 @@
 - `theme/inc/performance.php`: سبک‌سازی چند فایل اضافه و پاک‌سازی هفتگی دیتابیس
 - `theme/inc/optimize.php` و `theme/inc/stability.php`: بهینه‌سازی‌هایی که از قبل در قالب بودند
   - **DNS ثابت برای سرورهای به‌روزرسانی** (`stability.php`): DNS هاست نام‌های wordpress.org را اغلب در ۱۰ ثانیه پیدا نمی‌کند («cURL error 28: Resolving timed out»). در این حالت به‌روزرسانی وردپرس و افزونه‌ها از پیشخوان شکست می‌خورد. برای میزبان‌های به‌روزرسانی (wordpress.org، ACF، Gravity، Rank Math، Wordfence، UpdraftPlus)، نشانی IP با DNS-over-HTTPS از 1.1.1.1 و 8.8.8.8 گرفته می‌شود. این سرورها با IP صدا زده می‌شوند و به DNS هاست نیازی نیست. IP به مدت ۶ ساعت در transient `psb_doh_*` نگه داشته و با `CURLOPT_RESOLVE` به cURL داده می‌شود. TLS همچنان نام واقعی میزبان را بررسی می‌کند. خاموش‌کردن: `PSB_DNS_PIN_DISABLE`.
+  - **به‌روزرسانی از خط فرمان** (`theme/tools/cli-update.php`): سقف IO حساب روی هاست 1MB/s است. به همین دلیل وب‌سرور به‌روزرسانی از پیشخوان را وسط کار با 503 قطع می‌کند. این اسکریپت فقط در CLI اجرا می‌شود (پوشه `.htaccess` با deny-all دارد) و از Cron Jobs در cPanel، هر ۵ دقیقه، صدا زده می‌شود. هر اجرا فقط یک مرحله را انجام می‌دهد: پایگاه‌داده، هسته، ترجمه‌ها، افزونه‌های رایگان wordpress.org. افزونه‌های پولی رد می‌شوند. وقتی لاگ «ALL DONE» نوشت، cron را حذف کنید. دستور: `/usr/local/bin/php /home/<user>/public_html/wp-content/themes/PSB-CO/theme/tools/cli-update.php >> /home/<user>/psb-update.log 2>&1`؛ برای آزمایش بدون تغییر: `--dry`.
 
 ---
 
