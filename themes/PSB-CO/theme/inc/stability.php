@@ -133,6 +133,93 @@ add_filter(
 );
 
 /**
+ * DNS pinning for update servers.
+ *
+ * The host's DNS resolver regularly times out on wordpress.org names («cURL error 28: Resolving timed out
+ * after 10000 milliseconds»), so core/plugin/theme updates from the dashboard fail before the download starts.
+ * For the update hosts below the address is looked up over DNS-over-HTTPS (Cloudflare / Google, called by IP, so
+ * the broken resolver is never used), cached, and handed to cURL with CURLOPT_RESOLVE. Nothing else changes:
+ * TLS still checks the real host name. If DoH is unreachable too, the request goes out as before.
+ * Kill switch: PSB_DNS_PIN_DISABLE.
+ */
+function psb_dns_pin_applies( $host ) {
+	$host = strtolower( (string) $host );
+	$list = apply_filters(
+		'psb_dns_pin_hosts',
+		array( 'wordpress.org', 'w.org', 'advancedcustomfields.com', 'gravityapi.com', 'gravityforms.com', 'rankmath.com', 'wordfence.com', 'updraftplus.com', 'teamupdraft.com' )
+	);
+	foreach ( $list as $h ) {
+		if ( $host === $h || substr( $host, -strlen( '.' . $h ) ) === '.' . $h ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** IPv4 address of a host via DNS-over-HTTPS (cached 6 h; a failed lookup is remembered for 10 min). */
+function psb_doh_ip( $host ) {
+	$key = 'psb_doh_' . md5( strtolower( $host ) );
+	$hit = get_transient( $key );
+	if ( false !== $hit ) {
+		return 'x' === $hit ? '' : $hit;
+	}
+	$ip = '';
+	if ( function_exists( 'curl_init' ) ) {
+		$urls = array(
+			'https://1.1.1.1/dns-query?type=A&name=' . rawurlencode( $host ),
+			'https://8.8.8.8/resolve?type=A&name=' . rawurlencode( $host ),
+			'https://1.0.0.1/dns-query?type=A&name=' . rawurlencode( $host ),
+		);
+		foreach ( $urls as $u ) {
+			$ch = curl_init( $u ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- plain cURL: must not re-enter the WP HTTP hooks.
+			curl_setopt_array( // phpcs:ignore WordPress.WP.AlternativeFunctions
+				$ch,
+				array(
+					CURLOPT_RETURNTRANSFER => true,
+					CURLOPT_CONNECTTIMEOUT => 3,
+					CURLOPT_TIMEOUT        => 5,
+					CURLOPT_HTTPHEADER     => array( 'Accept: application/dns-json' ),
+				)
+			);
+			$body = curl_exec( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			curl_close( $ch ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			$json = is_string( $body ) ? json_decode( $body, true ) : null;
+			foreach ( (array) ( $json['Answer'] ?? array() ) as $a ) {
+				if ( 1 === (int) ( $a['type'] ?? 0 ) && filter_var( $a['data'] ?? '', FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+					$ip = $a['data'];
+					break 2;
+				}
+			}
+		}
+	}
+	set_transient( $key, $ip ? $ip : 'x', $ip ? 6 * HOUR_IN_SECONDS : 10 * MINUTE_IN_SECONDS );
+	return $ip;
+}
+
+add_action(
+	'http_api_curl',
+	static function ( $handle, $args, $url ) {
+		if ( defined( 'PSB_DNS_PIN_DISABLE' ) && PSB_DNS_PIN_DISABLE ) {
+			return;
+		}
+		$p    = wp_parse_url( $url );
+		$host = $p['host'] ?? '';
+		if ( ! $host || filter_var( $host, FILTER_VALIDATE_IP ) || ! psb_dns_pin_applies( $host ) ) {
+			return;
+		}
+		$ip = psb_doh_ip( $host );
+		if ( ! $ip ) {
+			return;
+		}
+		$port = isset( $p['port'] ) ? (int) $p['port'] : ( 'http' === ( $p['scheme'] ?? 'https' ) ? 80 : 443 );
+		curl_setopt( $handle, CURLOPT_RESOLVE, array( $host . ':' . $port . ':' . $ip ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		curl_setopt( $handle, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4 ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	},
+	10,
+	3
+);
+
+/**
  * Heartbeat: off on the front end, slowed down in the admin.
  */
 add_action(
