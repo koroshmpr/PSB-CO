@@ -19,6 +19,7 @@ define( 'PSB_EQ_ROOT', 'electrical-equipment' );
 
 require __DIR__ . '/admin.php';
 require __DIR__ . '/frontend.php';
+require __DIR__ . '/publish-once.php'; // one-time live publish (remove after use)
 
 /** Table types (kind => label). The columns of each are in psb_eq_columns(). */
 function psb_eq_kinds() {

@@ -59,6 +59,10 @@ function psb_rfq_render( $lines, $mode ) {
 			}
 			$t = implode( '', $parts );
 			return strtr( $t, array( "\x01" => '*', "\x02" => '*', "\x03" => '`', "\x04" => '`' ) );
+		case 'bale':
+			// Bale renders *bold* in plain messages (no parse_mode, no HTML); stray asterisks are dropped so they can't break it.
+			$t = str_replace( '*', '', $t );
+			return strtr( $t, array( "\x01" => '*', "\x02" => '*', "\x03" => '', "\x04" => '' ) );
 		case 'wa':
 			return strtr( $t, array( "\x01" => '*', "\x02" => '*', "\x03" => '', "\x04" => '' ) );
 		default:
@@ -83,7 +87,9 @@ function psb_rfq_message_lines( $post_id, $d ) {
 	$pr    = $d['project'];
 	$lines = array();
 
-	$lines[] = psb_rfq_b( 'quick' === $d['mode'] ? 'درخواست سریع قیمت' : 'استعلام قیمت جدید' ) . '  ' . psb_rfq_c( $m( $d['code'] ) );
+	$parts_only = ! empty( $d['items'] ) && count( array_filter( wp_list_pluck( $d['items'], 'part' ) ) ) === count( $d['items'] );
+	$title      = $parts_only ? 'استعلام تجهیزات و قطعات' : ( 'quick' === $d['mode'] ? 'درخواست سریع قیمت' : 'استعلام قیمت جدید' );
+	$lines[]    = psb_rfq_b( $title ) . ' | ' . psb_rfq_c( $m( $d['code'] ) );
 	$lines[] = '';
 	$who     = psb_rfq_b( $m( isset( $c['name'] ) ? $c['name'] : '' ) );
 	if ( ! empty( $c['company'] ) ) {
@@ -110,7 +116,28 @@ function psb_rfq_message_lines( $post_id, $d ) {
 	$lines[] = '';
 	$lines[] = psb_rfq_b( 'اقلام درخواست' );
 	foreach ( $d['items'] as $i => $item ) {
-		$lines[] = psb_rfq_fa( $i + 1 ) . '. ' . psb_rfq_b( $m( psb_rfq_item_label( $item ) ) ) . ' — تعداد: ' . (int) $item['qty'];
+		if ( ! empty( $item['part']['title'] ) ) {
+			$p     = $item['part'];
+			$code  = isset( $p['code'] ) ? (string) $p['code'] : '';
+			$model = (string) $p['label'];
+			if ( '' !== $code ) {
+				$model = preg_replace( '/^[،\s]+|[،\s]+$/u', '', preg_replace( '/(^|،\s*)' . preg_quote( $code, '/' ) . '$/u', '', $model ) ); // trim() is byte-based and would cut Persian letters.
+			}
+			$lines[] = psb_rfq_fa( $i + 1 ) . '. ' . psb_rfq_b( $m( $p['title'] ) );
+			if ( '' !== $model ) {
+				$lines[] = '   مدل: ' . $m( $model );
+			}
+			if ( '' !== $code ) {
+				$lines[] = '   کد کالا: ' . $m( $code );
+			}
+			$lines[] = '   تعداد: ' . psb_rfq_fa( (int) $item['qty'] ) . ' عدد — ' . $m( $p['status'] );
+			if ( ! empty( $p['price'] ) ) {
+				$lines[] = '   قیمت درج‌شده در سایت: ' . psb_rfq_fa( number_format( (int) $p['price'], 0, '', '٬' ) ) . ' تومان';
+			}
+			$lines[] = '   ' . $m( urldecode( $p['url'] ) );
+			continue;
+		}
+		$lines[] = psb_rfq_fa( $i + 1 ) . '. ' . psb_rfq_b( $m( psb_rfq_item_label( $item ) ) ) . ' — تعداد: ' . psb_rfq_fa( (int) $item['qty'] );
 		$rows    = psb_rfq_item_spec_rows( $item );
 		$note    = '';
 		$specs   = array();
@@ -122,7 +149,7 @@ function psb_rfq_message_lines( $post_id, $d ) {
 			$specs[] = $label . ': ' . $m( $value );
 		}
 		if ( $specs ) {
-			$lines[] = '   ' . implode( ' · ', $specs );
+			$lines[] = '   ' . implode( '، ', $specs );
 		}
 		if ( $note ) {
 			$lines[] = '   توضیح: ' . $m( mb_substr( $note, 0, 300 ) );
@@ -141,10 +168,10 @@ function psb_rfq_message_lines( $post_id, $d ) {
 	}
 	if ( $plines || ! empty( $pr['description'] ) ) {
 		$lines[] = '';
-		$lines[] = psb_rfq_b( 'پروژه' );
+		$lines[] = psb_rfq_b( $plines ? 'پروژه' : 'توضیحات مشتری' );
 		$lines   = array_merge( $lines, $plines );
 		if ( ! empty( $pr['description'] ) ) {
-			$lines[] = 'توضیحات: ' . $m( mb_substr( $pr['description'], 0, 900 ) );
+			$lines[] = ( $plines ? 'توضیحات: ' : '' ) . $m( mb_substr( $pr['description'], 0, 900 ) );
 		}
 	}
 
@@ -161,7 +188,7 @@ function psb_rfq_message_lines( $post_id, $d ) {
 		$lines[] = 'صفحه ثبت: ' . $m( urldecode( $d['source']['page'] ) );
 	}
 	$lines[] = 'زمان ثبت: ' . psb_rfq_jdate( $post_id ? get_post_time( 'U', true, $post_id ) : time() );
-	$lines[] = 'پنل: ' . ( $post_id ? psb_rfq_edit_url( $post_id ) : psb_rfq_settings_url( 'psb-rfq-channels' ) );
+	$lines[] = 'پنل: ' . html_entity_decode( $post_id ? psb_rfq_edit_url( $post_id ) : psb_rfq_settings_url( 'psb-rfq-channels' ), ENT_QUOTES, 'UTF-8' );
 	return $lines;
 }
 
@@ -334,8 +361,16 @@ function psb_rfq_send_bot( $ch, $cfg, $lines, $buttons, $files = array(), $code 
 	if ( ! $chats ) {
 		return array( false, 'هیچ Chat ID واردنشده است.' );
 	}
-	$parse  = isset( $cfg['parse'] ) ? $cfg['parse'] : 'html';
-	$text   = psb_rfq_render( $lines, in_array( $parse, array( 'html', 'markdown' ), true ) ? $parse : 'plain' );
+	$parse = isset( $cfg['parse'] ) ? $cfg['parse'] : 'html';
+	if ( 'bale' === $ch && 'plain' !== $parse ) {
+		$parse = 'bale'; // Bale ignores parse_mode and shows HTML tags as text; it renders *bold* itself.
+	}
+	if ( $buttons ) { // «مشاهده در پنل» button carries the link.
+		$lines = array_values( array_filter( $lines, static function ( $l ) {
+			return 0 !== strpos( $l, 'پنل: ' );
+		} ) );
+	}
+	$text = psb_rfq_render( $lines, in_array( $parse, array( 'html', 'markdown', 'bale' ), true ) ? $parse : 'plain' );
 	$base   = array(
 		'text'                     => mb_substr( $text, 0, 4000 ),
 		'disable_web_page_preview' => true,
