@@ -4968,6 +4968,47 @@ html.vt-back::view-transition-new(main) {
     --tw-leading: calc(var(--spacing) * 6);
     line-height: calc(var(--spacing) * 6);
   }
+  .rel-rail {
+    margin-inline: calc(var(--spacing-gutter) * -1);
+    display: flex;
+    scroll-snap-type: x var(--tw-scroll-snap-strictness);
+    --tw-scroll-snap-strictness: mandatory;
+    gap: calc(var(--spacing) * 3);
+    overflow-x: auto;
+    padding-inline: var(--spacing-gutter);
+    padding-bottom: calc(var(--spacing) * 2);
+    list-style: none;
+    scroll-padding-inline: var(--spacing-gutter);
+    scrollbar-width: none;
+  }
+  .rel-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .rel-rail > * {
+    flex: 0 0 min(74%, 19rem);
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+  .rel-rail > * > * {
+    height: 100%;
+  }
+  @media (width >= 64rem) {
+    .rel-rail {
+      margin-inline: calc(var(--spacing) * 0);
+      display: grid;
+      gap: calc(var(--spacing) * 6);
+      overflow: visible;
+      padding-inline: calc(var(--spacing) * 0);
+      padding-bottom: calc(var(--spacing) * 0);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .rel-rail--4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .rel-rail--3 > :nth-child(n + 4),	.rel-rail--4 > :nth-child(n + 5) {
+      display: none;
+    }
+  }
   .letter-rail {
     margin-inline: calc(var(--spacing-gutter) * -1);
     display: flex;

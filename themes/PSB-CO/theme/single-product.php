@@ -328,13 +328,17 @@ while ( have_posts() ) :
 	$psb_sib_args = array(
 		'post_type'    => 'product',
 		'post_status'  => psb_catalogue_statuses(),
-		'numberposts'  => 3,
+		'numberposts'  => 6, // phones swipe through all; desktop shows 3.
 		'post__not_in' => array( $psb_id ),
 	);
-	$psb_others   = $psb_pcat ? get_posts( $psb_sib_args + array( 'tax_query' => array( array( 'taxonomy' => 'product_cat', 'terms' => $psb_pcat->term_id ) ) ) ) : array(); // phpcs:ignore
-	if ( count( $psb_others ) < 3 ) {
+	$psb_eq_root  = function_exists( 'psb_eq_root_term' ) ? psb_eq_root_term() : null;
+	if ( $psb_eq_root ) { // stock items («تجهیزات و قطعات برق») are not switchboard types.
+		$psb_sib_args['tax_query'] = array( array( 'taxonomy' => 'product_cat', 'terms' => array( (int) $psb_eq_root->term_id ), 'operator' => 'NOT IN', 'include_children' => true ) ); // phpcs:ignore
+	}
+	$psb_others   = $psb_pcat ? get_posts( array_merge( $psb_sib_args, array( 'tax_query' => array( array( 'taxonomy' => 'product_cat', 'terms' => $psb_pcat->term_id ) ) ) ) ) : array(); // phpcs:ignore
+	if ( count( $psb_others ) < 6 ) {
 		$psb_sib_args['post__not_in'] = array_merge( array( $psb_id ), wp_list_pluck( $psb_others, 'ID' ) );
-		$psb_sib_args['numberposts']  = 3 - count( $psb_others );
+		$psb_sib_args['numberposts']  = 6 - count( $psb_others );
 		$psb_others                   = array_merge( $psb_others, get_posts( $psb_sib_args ) );
 	}
 	if ( $psb_others ) :
@@ -355,13 +359,11 @@ while ( have_posts() ) :
 					)
 				);
 				?>
-				<div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-					<?php
-					foreach ( $psb_others as $psb_p ) {
-						get_template_part( 'template-parts/product/card/product-card', null, array( 'post' => $psb_p->ID ) );
-					}
-					?>
-				</div>
+				<ul class="rel-rail rel-rail--3" role="list">
+					<?php foreach ( $psb_others as $psb_p ) : ?>
+						<li><?php get_template_part( 'template-parts/product/card/product-card', null, array( 'post' => $psb_p->ID ) ); ?></li>
+					<?php endforeach; ?>
+				</ul>
 			</div>
 		</section>
 	<?php endif; ?>

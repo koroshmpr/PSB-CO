@@ -236,6 +236,45 @@
 		@apply text-[0.9375rem] leading-6;
 	}
 
+	/* Related items: phones/tablets swipe one row (~1.3 cards in view, more items than the desktop grid shows);
+	   desktop = grid of 3 (rel-rail--3) or 4 (rel-rail--4) with the rest hidden. */
+	.rel-rail {
+		@apply -mx-[var(--spacing-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--spacing-gutter)] pb-2;
+		list-style: none;
+		scroll-padding-inline: var(--spacing-gutter);
+		scrollbar-width: none;
+	}
+
+	.rel-rail::-webkit-scrollbar {
+		display: none;
+	}
+
+	.rel-rail > * {
+		flex: 0 0 min(74%, 19rem);
+		min-width: 0;
+		scroll-snap-align: start;
+	}
+
+	.rel-rail > * > * {
+		height: 100%;
+	}
+
+	@media (width >= 64rem) {
+		.rel-rail {
+			@apply mx-0 grid gap-6 overflow-visible px-0 pb-0;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.rel-rail--4 {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+
+		.rel-rail--3 > :nth-child(n + 4),
+		.rel-rail--4 > :nth-child(n + 5) {
+			display: none;
+		}
+	}
+
 	/* one row: phones swipe (~1.4 cards), desktop shows 4 */
 	.letter-rail {
 		@apply -mx-[var(--spacing-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--spacing-gutter)] pb-2 lg:mx-0 lg:grid lg:snap-none lg:grid-cols-4 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0;

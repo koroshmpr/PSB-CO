@@ -225,7 +225,7 @@ add_action( 'wp_enqueue_scripts', 'bluebox_scripts' );
 function bluebox_preload_fonts() {
 	echo "<script>document.documentElement.classList.add('js')</script>\n";
 	// View-transition direction for back/forward (must run before first render of the new page).
-	echo "<script>(function(){var d=document.documentElement,b=function(t){d.classList.toggle('vt-back',t==='traverse')};addEventListener('pageswap',function(e){if(e.viewTransition&&e.activation)b(e.activation.navigationType)});addEventListener('pagereveal',function(e){if(e.viewTransition&&window.navigation&&navigation.activation){b(navigation.activation.navigationType);e.viewTransition.finished.finally(function(){d.classList.remove('vt-back')})}})})()</script>\n";
+	echo "<script>(function(){var d=document.documentElement,b=function(t){d.classList.toggle('vt-back',t==='traverse')};addEventListener('pageswap',function(e){if(e.viewTransition&&e.activation)b(e.activation.navigationType)});addEventListener('pagereveal',function(e){var t=e.viewTransition;if(!t)return;var c=function(){d.classList.remove('vt-back')};if(t.ready)t.ready.catch(function(){});if(t.updateCallbackDone)t.updateCallbackDone.catch(function(){});t.finished.then(c,c);if(window.navigation&&navigation.activation)b(navigation.activation.navigationType)})})()</script>\n";
 	$font_dir = get_template_directory_uri() . '/fonts/Peyda/fonts/woff2/';
 	foreach ( array( 'Regular', 'Medium', 'Bold' ) as $weight ) {
 		printf(

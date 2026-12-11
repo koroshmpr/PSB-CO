@@ -298,7 +298,7 @@ while ( have_posts() ) :
 		array(
 			'post_type'    => 'product',
 			'post_status'  => psb_catalogue_statuses(),
-			'numberposts'  => 4,
+			'numberposts'  => 8, // phones swipe through all; desktop shows 4.
 			'post__not_in' => array( $psb_id ),
 			'orderby'      => array( 'menu_order' => 'ASC', 'title' => 'ASC' ),
 			'tax_query'    => array( array( 'taxonomy' => 'product_cat', 'terms' => $psb_pcat->term_id ) ), // phpcs:ignore
@@ -319,7 +319,7 @@ while ( have_posts() ) :
 					)
 				);
 				?>
-				<ul class="eq-grid" role="list">
+				<ul class="rel-rail rel-rail--4" role="list">
 					<?php foreach ( $psb_others as $psb_p ) : ?>
 						<li><?php get_template_part( 'template-parts/equipment/card', null, array( 'post' => $psb_p->ID ) ); ?></li>
 					<?php endforeach; ?>
