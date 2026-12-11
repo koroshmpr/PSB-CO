@@ -39,7 +39,9 @@ if ( have_posts() ) {
 		}
 		$psb_instock += psb_eq_summary( $psb_p->ID )['in'] ? 1 : 0;
 	}
-	ksort( $psb_brands, SORT_NATURAL | SORT_FLAG_CASE );
+	uksort( $psb_brands, static function ( $a, $b ) use ( $psb_brands ) { // most items first, then by name.
+		return $psb_brands[ $b ] <=> $psb_brands[ $a ] ?: strnatcasecmp( $a, $b );
+	} );
 }
 $psb_total  = (int) $wp_query->found_posts;
 $psb_filter = true; // the sheet also holds the categories on phones.
@@ -51,12 +53,12 @@ $psb_cats   = function_exists( 'psb_eq_child_cats' ) ? psb_eq_child_cats() : arr
 		<div class="eq-side min-w-0 lg:col-span-3 lg:self-start">
 			<div class="eq-side-list" data-eq-sidelist hidden>
 				<span><?php echo psb_icon( 'quote', 'size-5 shrink-0 text-slate-500' ); // phpcs:ignore ?><b data-eq-bar-text></b></span>
-				<button type="button" class="btn btn-primary btn-sm" data-eq-open>مشاهده و ارسال</button>
+				<span class="eq-bar-acts"><button type="button" class="btn btn-primary btn-sm" data-eq-open>مشاهده و ارسال</button><button type="button" class="eq-clear" data-eq-clear aria-label="خالی کردن لیست استعلام" title="خالی کردن لیست" hidden><?php echo psb_icon( 'close', 'size-4' ); // phpcs:ignore ?></button></span>
 			</div>
 			<label class="eq-fsearch eq-only-desk eq-side-search"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="نام، برند یا کد مدل…" autocomplete="off"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label>
 			<div class="max-lg:hidden"><?php get_template_part( 'template-parts/product/cat-nav', null, array( 'term' => $psb_term ) ); ?></div>
 			<?php if ( $psb_filter ) : ?>
-				<?php $psb_desk = count( $psb_brands ) > 1 || ( $psb_instock && $psb_instock < $psb_total ); // anything to filter on desktop? ?>
+				<?php $psb_desk = count( $psb_brands ) > 0 || ( $psb_instock && $psb_instock < $psb_total ); // anything to filter on desktop? ?>
 				<dialog class="eq-fsheet<?php echo $psb_desk ? '' : ' eq-fsheet--mobile-only'; ?>" data-eq-fsheet data-unit="کالا" aria-labelledby="eq-filter-title">
 					<div class="eq-fsheet-head">
 						<h2 id="eq-filter-title" tabindex="-1"><span class="lg:hidden">دسته‌بندی، جستجو و فیلتر</span><span class="max-lg:hidden">فیلتر</span></h2>
@@ -83,7 +85,7 @@ $psb_cats   = function_exists( 'psb_eq_child_cats' ) ? psb_eq_child_cats() : arr
 							<h3 class="eq-fgroup-h">موجودی</h3>
 							<label class="eq-fswitch"><input type="checkbox" data-eq-fstock><span class="eq-fswitch-ui" aria-hidden="true"></span><span>فقط کالاهای موجود در انبار</span><em><?php echo esc_html( psb_fa_num( $psb_instock ) ); ?></em></label>
 						<?php endif; ?>
-						<?php if ( count( $psb_brands ) > 1 ) : ?>
+						<?php if ( $psb_brands ) : ?>
 							<fieldset class="eq-fgroup eq-fbrands">
 								<legend class="eq-fgroup-h">برند</legend>
 								<?php if ( count( $psb_brands ) > 6 ) : ?>

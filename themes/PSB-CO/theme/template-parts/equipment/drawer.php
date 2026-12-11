@@ -9,7 +9,7 @@
 ?>
 <div class="sticky-cta eq-bar<?php echo 'single' === psb_eq_context() ? ' eq-bar--single' : ''; ?>" data-eq-bar role="region" aria-label="لیست استعلام">
 	<span class="eq-bar-text"><?php echo psb_icon( 'quote', 'size-5 shrink-0 text-slate-500' ); // phpcs:ignore ?><span data-eq-bar-text>لیست استعلام خالی است</span></span>
-	<button type="button" class="btn btn-primary" data-eq-open>مشاهده و ارسال</button>
+	<span class="eq-bar-acts"><button type="button" class="btn btn-primary" data-eq-open>مشاهده و ارسال</button><button type="button" class="eq-clear" data-eq-clear aria-label="خالی کردن لیست استعلام" title="خالی کردن لیست" hidden><?php echo psb_icon( 'close', 'size-4' ); // phpcs:ignore ?></button></span>
 </div>
 
 <dialog class="eq-drawer" data-eq-drawer aria-labelledby="eq-drawer-title">

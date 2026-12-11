@@ -157,7 +157,7 @@ while ( have_posts() ) :
 				<div class="eq-side">
 					<div class="eq-side-list" data-eq-sidelist hidden>
 						<span><?php echo psb_icon( 'quote', 'size-5 shrink-0 text-slate-500' ); // phpcs:ignore ?><b data-eq-bar-text></b></span>
-						<button type="button" class="btn btn-primary btn-sm" data-eq-open>مشاهده و ارسال</button>
+						<span class="eq-bar-acts"><button type="button" class="btn btn-primary btn-sm" data-eq-open>مشاهده و ارسال</button><button type="button" class="eq-clear" data-eq-clear aria-label="خالی کردن لیست استعلام" title="خالی کردن لیست" hidden><?php echo psb_icon( 'close', 'size-4' ); // phpcs:ignore ?></button></span>
 					</div>
 					<label class="eq-fsearch eq-only-desk eq-side-search"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="کد یا نوع مدل…" autocomplete="off"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label>
 					<dialog class="eq-fsheet<?php echo $psb_filters ? '' : ' eq-fsheet--mobile-only'; // no filter groups: desktop keeps only the search box ?>" data-eq-fsheet data-unit="مدل" aria-labelledby="eq-filter-title">

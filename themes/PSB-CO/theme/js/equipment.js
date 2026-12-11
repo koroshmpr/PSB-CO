@@ -69,6 +69,7 @@
 		$$('[data-eq-bar-text]').forEach(function (e) { if (e.textContent !== text) { e.textContent = text; if (!quiet) bump(e); } });
 		$$('[data-eq-bar]').forEach(function (b) { b.classList.toggle('has-items', n > 0); });
 		$$('[data-eq-sidelist]').forEach(function (b) { b.hidden = !n; });
+		$$('[data-eq-clear]').forEach(function (b) { b.hidden = !n; });
 		// Single item page, empty list: the bar's button leads to the models table instead of an empty drawer.
 		$$('[data-eq-bar] [data-eq-open]').forEach(function (b) { b.textContent = n || !document.getElementById('models') ? 'مشاهده و ارسال' : 'انتخاب مدل'; });
 		$$('[data-eq-aside-text]').forEach(function (e) { e.textContent = n ? fa(n) + ' قلم در لیست استعلام شماست.' : 'هنوز کالایی به لیست اضافه نشده است.'; });
@@ -253,6 +254,7 @@
 			open(); return;
 		}
 		if ((t = e.target.closest('[data-eq-close]'))) { close(); return; }
+		if ((t = e.target.closest('[data-eq-clear]'))) { if (list.length && window.confirm('همه اقلام لیست استعلام حذف شود؟')) { list = []; persist(); render(); } return; }
 		if ((t = e.target.closest('[data-eq-step]'))) {
 			var box = t.closest('.eq-qty'), inp = $('input', box), v = Math.max(1, Math.min(99999, qtyOf(inp.value) + parseInt(t.dataset.eqStep, 10)));
 			inp.value = fa(v);

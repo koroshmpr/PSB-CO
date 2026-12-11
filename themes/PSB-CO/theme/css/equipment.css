@@ -435,3 +435,15 @@ html.eq-lock { overflow: hidden; }
 .eq-li-rm { inline-size: 2.5rem; block-size: 2.5rem; }
 .eq-badge, .eq-card--compact .eq-badge, .eq-card .eq-badge { font-size: .75rem; }
 @media (48rem <= width < 64rem) { .page-hero .product-gallery-main { max-block-size: 24rem; } .page-hero .product-gallery-main img, .page-hero .product-gallery-main svg { max-block-size: 24rem; object-fit: contain; } }
+
+/* Mobile: the category / filter button stays under the header while the list scrolls. */
+@media (width < 64rem) {
+	.eq-ftoolbar { position: sticky; top: calc(var(--header-live, var(--header-h, 3.75rem)) + var(--wp-admin--admin-bar--height, 0px)); z-index: 20; padding-block: .5rem; margin-top: -.5rem; background: #fff; }
+	.eq-ftoolbar .eq-fbar { box-shadow: 0 4px 14px rgba(20, 23, 28, .08); }
+}
+/* «لیست استعلام» bar: clear (×) next to «مشاهده و ارسال». */
+.eq-bar-acts { display: inline-flex; align-items: center; gap: .4rem; flex: none; }
+.eq-clear { display: grid; place-items: center; inline-size: 2.5rem; block-size: 2.5rem; border: 1px solid var(--eq-line); border-radius: 6px; background: #fff; color: var(--eq-muted); cursor: pointer; transition: color .2s ease, border-color .2s ease; }
+.eq-clear[hidden] { display: none; }
+.eq-clear:hover, .eq-clear:focus-visible { color: #D60F1A; border-color: #D60F1A; }
+.eq-side-list .eq-clear { inline-size: 2.25rem; block-size: 2.25rem; }
