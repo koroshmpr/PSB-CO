@@ -1877,7 +1877,7 @@ blockquote {
   @media (width >= 64rem) {
     .about-photo {
       position: sticky;
-      top: calc(var(--header-h, 4rem) + var(--wp-admin--admin-bar--height, 0px) + 2rem);
+      top: calc(var(--header-h, 4rem) + var(--sticky-admin, 0px) + 2rem);
     }
   }
   .ff-figure {
@@ -1924,14 +1924,14 @@ blockquote {
   }
   @media (601px <= width < 64rem) {
     .ff-sticky-m {
-      top: calc(var(--header-live, var(--header-h, 4rem)) + var(--wp-admin--admin-bar--height, 0px));
+      top: calc(var(--header-live, var(--header-h, 4rem)) + var(--sticky-admin, 0px));
     }
   }
   @media (width >= 64rem) {
     .psb-stick-lg {
       position: sticky;
       align-self: start;
-      top: calc(var(--header-h, 4rem) + var(--wp-admin--admin-bar--height, 0px) + 2rem);
+      top: calc(var(--header-h, 4rem) + var(--sticky-admin, 0px) + 2rem);
     }
   }
   .ff-figure .ff-svg {
@@ -3247,6 +3247,12 @@ input[type="search"] {
   --tabbar-offset: 0px;
   --header-h: 3.75rem;
   --header-live: var(--header-h);
+  --sticky-admin: var(--wp-admin--admin-bar--height, 0px);
+}
+@media (max-width: 600px) {
+  :root {
+    --sticky-admin: 0px;
+  }
 }
 @media (width >= 68.75rem) {
   :root {
@@ -4476,7 +4482,7 @@ html.vt-back::view-transition-new(main) {
   @media (width >= 64rem) {
     .subnav {
       position: sticky;
-      top: calc(var(--header-live, var(--header-h, 4rem)) + var(--wp-admin--admin-bar--height, 0px));
+      top: calc(var(--header-live, var(--header-h, 4rem)) + var(--sticky-admin, 0px));
     }
   }
   .subnav-list {
@@ -4615,7 +4621,7 @@ html.vt-back::view-transition-new(main) {
     }
   }
   .inner-aside {
-    top: calc(var(--header-live, var(--header-h, 4rem)) + var(--wp-admin--admin-bar--height, 0px) + 4rem);
+    top: calc(var(--header-live, var(--header-h, 4rem)) + var(--sticky-admin, 0px) + 4rem);
   }
   .panel {
     border-radius: var(--radius-card);
@@ -5238,11 +5244,11 @@ html.vt-back::view-transition-new(main) {
     }
   }
   .toc-stick {
-    top: calc(var(--header-live, var(--header-h, 4rem)) + var(--wp-admin--admin-bar--height, 0px) + 24px);
+    top: calc(var(--header-live, var(--header-h, 4rem)) + var(--sticky-admin, 0px) + 24px);
   }
   @media (min-width: 80rem) {
     .toc-stick {
-      max-height: calc(100vh - var(--header-live, var(--header-h, 4rem)) - var(--wp-admin--admin-bar--height, 0px) - 48px);
+      max-height: calc(100vh - var(--header-live, var(--header-h, 4rem)) - var(--sticky-admin, 0px) - 48px);
     }
   }
   .toc--side {
@@ -5419,7 +5425,7 @@ html.vt-back::view-transition-new(main) {
   @media (width >= 64rem) {
     .anchor-nav {
       position: sticky;
-      top: calc(var(--header-live, var(--header-h, 4rem)) + var(--wp-admin--admin-bar--height, 0px));
+      top: calc(var(--header-live, var(--header-h, 4rem)) + var(--sticky-admin, 0px));
     }
   }
   .anchor-nav a {

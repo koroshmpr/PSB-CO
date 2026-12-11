@@ -8,6 +8,14 @@
 	--tabbar-offset: 0px;
 	--header-h: 3.75rem; /* 60px < 1100px (constant spacer height) */
 	--header-live: var(--header-h); /* current bar height (compact on scroll) */
+	/* Admin-bar offset for sticky elements: on phones (< 600px) WordPress lets the admin bar scroll away and
+	   the header pins to the top (below), so stuck elements must not add it. */
+	--sticky-admin: var(--wp-admin--admin-bar--height, 0px);
+}
+@media (max-width: 600px) {
+	:root {
+		--sticky-admin: 0px;
+	}
 }
 
 @media (width >= 68.75rem) {

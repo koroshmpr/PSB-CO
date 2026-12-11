@@ -193,7 +193,7 @@
 	.sticky-cta.eq-bar.has-items { display: flex; right: 1.5rem; left: auto; bottom: 1.5rem; inline-size: auto; max-inline-size: 30rem; border: 1px solid var(--eq-line-strong); border-radius: 8px; padding: .6rem .6rem .6rem 1rem; box-shadow: 0 8px 24px rgba(20, 23, 28, .12); gap: 1rem; }
 }
 /* Room for the floating bar inside the (dark) footer, not as body padding (that showed a white band). */
-@media (width >= 64rem) { body:has(.eq-bar.has-items):not(:has(.eq-side)) #footer { padding-bottom: 6.5rem; } } /* pages with the side column show no floating bar */
+@media (width >= 64rem) { body:has(.eq-bar.has-items) #footer { padding-bottom: 6.5rem; } }
 
 
 /* Drawer */
@@ -345,7 +345,7 @@ html.eq-lock { overflow: hidden; }
 
 @media (width >= 64rem) {
 	/* Side column: sticky, never taller than the window (scrolls inside), so every filter stays reachable. */
-	.eq-side { position: sticky; top: calc(var(--header-h, 4rem) + var(--wp-admin--admin-bar--height, 0px) + 1rem); max-block-size: calc(100dvh - var(--header-h, 4rem) - var(--wp-admin--admin-bar--height, 0px) - 2rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--eq-line-strong) transparent; padding-inline-end: .35rem; margin-inline-end: -.35rem; }
+	.eq-side { position: sticky; top: calc(var(--header-live, var(--header-h, 4rem)) + var(--sticky-admin, 0px) + 1rem); max-block-size: calc(100dvh - var(--header-live, var(--header-h, 4rem)) - var(--sticky-admin, 0px) - 2rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--eq-line-strong) transparent; padding-inline-end: .35rem; margin-inline-end: -.35rem; }
 	.eq-side .cat-nav { position: static !important; }
 	.eq-ftoolbar { justify-content: flex-end; }
 	.eq-ftoolbar .eq-fbtn { display: none; }
@@ -418,12 +418,10 @@ html.eq-lock { overflow: hidden; }
 /* QA fixes */
 .eq-side-list { display: none; }
 @media (width >= 64rem) {
-	.eq-side-list:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: 1rem; padding: .6rem .7rem; border: 1px solid var(--eq-fg); border-radius: 8px; background: #fff; font-size: .8125rem; }
+	.eq-side-list:not([hidden]) { display: none; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: 1rem; padding: .6rem .7rem; border: 1px solid var(--eq-fg); border-radius: 8px; background: #fff; font-size: .8125rem; }
 	.eq-side-list span { display: inline-flex; align-items: center; gap: .4rem; min-inline-size: 0; }
 	.eq-side-list b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.eq-side-list .btn { flex: none; min-block-size: 2.25rem; padding-inline: .75rem; font-size: .8125rem; }
-	body:has(.eq-side) .sticky-cta.eq-bar.has-items { display: none; } /* the side column carries the list there */
-	body:has(.eq-side) #footer { padding-bottom: 0; }
 }
 .eq-bar-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eq-bar-text span { overflow: hidden; text-overflow: ellipsis; }
@@ -438,7 +436,7 @@ html.eq-lock { overflow: hidden; }
 
 /* Mobile: the category / filter button stays under the header while the list scrolls. */
 @media (width < 64rem) {
-	.eq-ftoolbar { position: sticky; top: calc(var(--header-live, var(--header-h, 3.75rem)) + var(--wp-admin--admin-bar--height, 0px)); z-index: 20; padding-block: .5rem; margin-top: -.5rem; background: #fff; }
+	.eq-ftoolbar { position: sticky; top: calc(var(--header-live, var(--header-h, 3.75rem)) + var(--sticky-admin, 0px)); z-index: 20; padding-block: .5rem; margin-top: -.5rem; background: #fff; }
 	.eq-ftoolbar .eq-fbar { box-shadow: 0 4px 14px rgba(20, 23, 28, .08); }
 }
 /* «لیست استعلام» bar: clear (×) next to «مشاهده و ارسال». */
@@ -458,4 +456,10 @@ html.eq-lock { overflow: hidden; }
 	.sticky-cta.eq-bar .eq-bar-acts { gap: .35rem; }
 	.sticky-cta.eq-bar .btn { min-block-size: 2.375rem; padding-inline: .8rem; font-size: .8125rem; }
 	.sticky-cta.eq-bar .eq-clear { inline-size: 2.375rem; block-size: 2.375rem; }
+}
+
+/* Desktop: the floating «لیست استعلام» bar is the one place for the list (the side-column box was easy to miss);
+   centred at the bottom so it is seen next to the table and never covers the side column. */
+@media (width >= 64rem) {
+	.sticky-cta.eq-bar.has-items { left: 0; right: 0; margin-inline: auto; inline-size: max-content; max-inline-size: calc(100vw - 3rem); border-color: var(--eq-fg); box-shadow: 0 12px 32px rgba(20, 23, 28, .18); }
 }

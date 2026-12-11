@@ -227,7 +227,7 @@
 	@media (width >= 64rem) {
 		.about-photo {
 			position: sticky;
-			top: calc(var(--header-h, 4rem) + var(--wp-admin--admin-bar--height, 0px) + 2rem);
+			top: calc(var(--header-h, 4rem) + var(--sticky-admin, 0px) + 2rem);
 		}
 	}
 
@@ -277,7 +277,7 @@
 	}
 	@media (601px <= width < 64rem) {
 		.ff-sticky-m {
-			top: calc(var(--header-live, var(--header-h, 4rem)) + var(--wp-admin--admin-bar--height, 0px));
+			top: calc(var(--header-live, var(--header-h, 4rem)) + var(--sticky-admin, 0px));
 		}
 	}
 	/* desktop sticky column (replaces inline top offsets) */
@@ -285,7 +285,7 @@
 		.psb-stick-lg {
 			position: sticky;
 			align-self: start;
-			top: calc(var(--header-h, 4rem) + var(--wp-admin--admin-bar--height, 0px) + 2rem);
+			top: calc(var(--header-h, 4rem) + var(--sticky-admin, 0px) + 2rem);
 		}
 	}
 	.ff-figure .ff-svg {
