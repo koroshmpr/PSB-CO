@@ -69,6 +69,11 @@ function psb_bc_send_post_to( $post_id, $net, $chat ) {
 	}
 	$m     = psb_bc_compose( $post_id, $net );
 	$notes = array();
+	// Bale ignores parse_mode and shows HTML tags as text; it formats its own Markdown instead.
+	$bale = 'bale' === $net;
+	if ( $bale ) {
+		$m['html'] = $m['md'];
+	}
 	$r     = null;
 
 	if ( $m['photo'] ) {
@@ -80,6 +85,9 @@ function psb_bc_send_post_to( $post_id, $net, $chat ) {
 				'parse_mode'   => 'HTML',
 				'reply_markup' => array( 'inline_keyboard' => $m['buttons'] ),
 			);
+			if ( $bale ) {
+				unset( $fields['parse_mode'] );
+			}
 			$r = psb_bc_bot_photo( $net, $cfg, $fields, $file['path'] );
 			if ( ! $r[0] && preg_match( '/button|url|markup|keyboard/i', $r[1] ) ) {
 				unset( $fields['reply_markup'] );
@@ -112,6 +120,9 @@ function psb_bc_send_post_to( $post_id, $net, $chat ) {
 			'disable_web_page_preview' => false,
 			'reply_markup'             => array( 'inline_keyboard' => $m['buttons'] ),
 		);
+		if ( $bale ) {
+			unset( $params['parse_mode'] );
+		}
 		$r = psb_rfq_bot_call( $net, $cfg, 'sendMessage', $params );
 		if ( ! $r[0] && preg_match( '/button|url|markup|keyboard/i', $r[1] ) ) {
 			unset( $params['reply_markup'] );
@@ -524,3 +535,98 @@ function psb_bc_preview( $post_id, $net ) {
 	$r = psb_bc_send_post_to( $post_id, $net, $chats[0] );
 	return array( $r[0], ( $r[0] ? 'پیش‌نمایش به چت استعلام‌ها (' . $chats[0] . ') ارسال شد' : 'پیش‌نمایش ارسال نشد' ) . ' — ' . $r[1] );
 }
+
+/* -------------------------------------------------------------------------
+ * Edit Bale messages already sent (fix for the HTML tags shown as text)
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Edit, in place, every Bale message already sent for a post so it uses Bale's Markdown.
+ * Nothing new is posted: editMessageCaption (photo) and then editMessageText are tried on the stored message_id.
+ *
+ * @return array Per channel: ok, msg.
+ */
+function psb_bc_bale_edit_post( $post_id ) {
+	$log = get_post_meta( $post_id, '_psb_bc_log', true );
+	$out = array();
+	if ( ! is_array( $log ) ) {
+		return $out;
+	}
+	$cfg = psb_bc_bot_cfg( 'bale' );
+	if ( empty( $cfg['token'] ) ) {
+		return $out;
+	}
+	foreach ( $log as $cid => $l ) {
+		if ( 'bale' !== ( $l['net'] ?? '' ) || empty( $l['ok'] ) || empty( $l['mid'] ) ) {
+			continue;
+		}
+		$c = psb_bc_channel( $cid );
+		if ( ! $c ) {
+			$out[ $cid ] = array( false, 'channel not found' );
+			continue;
+		}
+		$m    = psb_bc_compose( $post_id, 'bale' );
+		$base = array(
+			'chat_id'      => $c['chat'],
+			'message_id'   => (int) $l['mid'],
+			'reply_markup' => array( 'inline_keyboard' => $m['buttons'] ),
+		);
+		$r = psb_rfq_bot_call( 'bale', $cfg, 'editMessageCaption', $base + array( 'caption' => mb_substr( $m['md'], 0, 4000 ) ) );
+		if ( ! $r[0] ) {
+			$r2 = psb_rfq_bot_call( 'bale', $cfg, 'editMessageText', $base + array( 'text' => mb_substr( $m['md'], 0, 4000 ) ) );
+			if ( $r2[0] ) {
+				$r = $r2;
+			} else {
+				$r[1] = $r[1] . ' / ' . $r2[1];
+			}
+		}
+		$out[ $cid ] = array( (bool) $r[0], $r[0] ? 'edited' : mb_substr( (string) $r[1], 0, 200 ) );
+		usleep( 400000 );
+	}
+	update_post_meta( $post_id, '_psb_bc_bale_fix', array( 't' => time(), 'r' => $out ) );
+	return $out;
+}
+
+/** Edit every post already sent to Bale. Result summary in option psb_bc_bale_fix. */
+function psb_bc_bale_edit_all() {
+	if ( function_exists( 'set_time_limit' ) ) {
+		@set_time_limit( 300 ); // phpcs:ignore
+	}
+	ignore_user_abort( true );
+	$ids = get_posts(
+		array(
+			'post_type'      => 'any',
+			'post_status'    => 'any',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'meta_key'       => '_psb_bc_log', // phpcs:ignore
+		)
+	);
+	$sum = array( 't' => time(), 'ok' => 0, 'fail' => 0, 'posts' => array() );
+	foreach ( $ids as $id ) {
+		$done = get_post_meta( $id, '_psb_bc_bale_fix', true );
+		if ( is_array( $done ) && $done['r'] && ! in_array( false, wp_list_pluck( $done['r'], 0 ), true ) ) {
+			continue; // Already edited.
+		}
+		foreach ( psb_bc_bale_edit_post( $id ) as $res ) {
+			$sum[ $res[0] ? 'ok' : 'fail' ]++;
+			$sum['posts'][ $id ] = $res[1];
+		}
+	}
+	update_option( 'psb_bc_bale_fix', $sum, false );
+	return $sum;
+}
+add_action( 'psb_bc_bale_fix', 'psb_bc_bale_edit_all' );
+
+// One-time on live: schedule the edit once (runs on the next real cron tick).
+add_action(
+	'init',
+	static function () {
+		if ( 'psb.co.ir' !== wp_parse_url( home_url(), PHP_URL_HOST ) || get_option( 'psb_bc_bale_fix_v1' ) ) {
+			return;
+		}
+		update_option( 'psb_bc_bale_fix_v1', time(), false );
+		wp_schedule_single_event( time() + 30, 'psb_bc_bale_fix' );
+	},
+	30
+);

@@ -174,7 +174,7 @@ function psb_bc_buttons( $post_id, $net ) {
  *
  * @param int    $post_id Post.
  * @param string $net     telegram | bale.
- * @return array{html:string,plain:string,buttons:array,photo:bool,length:int}
+ * @return array{html:string,plain:string,md:string,buttons:array,photo:bool,length:int}
  */
 function psb_bc_compose( $post_id, $net ) {
 	$post  = get_post( $post_id );
@@ -196,36 +196,51 @@ function psb_bc_compose( $post_id, $net ) {
 	$e    = static function ( $t ) {
 		return htmlspecialchars( $t, ENT_NOQUOTES, 'UTF-8' );
 	};
+	// Bale has no parse_mode: every message is read as its own Markdown (*bold*, [text](url)), so a literal
+	// asterisk or bracket in the text is swapped for a look-alike that the parser leaves alone.
+	$m    = static function ( $t ) {
+		return strtr( $t, array( '*' => '٭', '[' => '［', ']' => '］', '`' => 'ˋ' ) );
+	};
 	$html = array( '<b>' . $e( $title ) . '</b>', '' );
 	$pln  = array( $title, '' );
+	$md   = array( '*' . $m( $title ) . '*', '' );
 	foreach ( $paras as $p ) {
 		$html[] = $e( $p );
 		$html[] = '';
 		$pln[]  = $p;
 		$pln[]  = '';
+		$md[]   = $m( $p );
+		$md[]   = '';
 	}
 	if ( $s['link_line'] ) {
 		$html[] = '🔗 <a href="' . esc_url( $link ) . '">' . $e( $label ) . '</a>';
 		$pln[]  = '🔗 ' . $label . ': ' . $link;
+		$md[]   = '🔗 [' . $m( $label ) . '](' . esc_url_raw( $link ) . ')';
 	}
 	if ( $tags ) {
 		$html[] = '';
 		$html[] = $e( $tags );
 		$pln[]  = '';
 		$pln[]  = $tags;
+		$md[]   = '';
+		$md[]   = $m( $tags );
 	}
 	if ( $foot ) {
 		$html[] = '';
 		$html[] = $e( $foot );
 		$pln[]  = '';
 		$pln[]  = $foot;
+		$md[]   = '';
+		$md[]   = $m( $foot );
 	}
 	$html = trim( preg_replace( "/\n{3,}/", "\n\n", implode( "\n", $html ) ) );
 	$pln  = trim( preg_replace( "/\n{3,}/", "\n\n", implode( "\n", $pln ) ) );
+	$md   = trim( preg_replace( "/\n{3,}/", "\n\n", implode( "\n", $md ) ) );
 	$len  = mb_strlen( html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' ) );
 	return array(
 		'html'    => $html,
 		'plain'   => $pln,
+		'md'      => $md,
 		'buttons' => psb_bc_buttons( $post_id, $net ),
 		'photo'   => $photo && $len <= PSB_BC_CAPTION_MAX,
 		'length'  => $len,
