@@ -474,7 +474,7 @@ html.eq-lock { overflow: hidden; }
 .eq-pic-more:hover, .eq-pic-more:focus-visible { color: #D60F1A; }
 /* Desktop table: smaller model name (fits next to filters, price and photo), switch codes such as (0-I-I) never
    break, and a more compact quantity box + «افزودن به لیست» so the name column gets the room. */
-@media (width >= 48rem) {
+@media (width >= 80rem) {
 	.eq-table td.eq-td-main { font-size: .875rem; line-height: 1.6; min-inline-size: 10rem; }
 	.eq-table td.eq-td-main .eq-cell { font-weight: 700; }
 	.eq-table td { font-size: .875rem; }
@@ -485,7 +485,7 @@ html.eq-lock { overflow: hidden; }
 }
 .eq-cell bdi.lat { white-space: nowrap; }
 .eq-pic--none { cursor: default; background: var(--eq-steel-50, #F3F5F8); }
-.eq-pic--none .eq-pic-img { object-fit: contain; padding: .25rem; opacity: .7; }
+.eq-pic--none .eq-pic-img { object-fit: cover; transform: scale(1.3); transform-origin: 50% 38%; }
 /* Phones: compact card head — model name and its code side by side, «n عکس» under them, larger photo. */
 @media (width < 48rem) {
 	.eq-table td.eq-td-main { padding-bottom: .6rem; }
@@ -494,4 +494,44 @@ html.eq-lock { overflow: hidden; }
 	.eq-main-wrap .eq-note { display: inline; margin: 0; }
 	.eq-main-wrap .eq-pic-more { flex-basis: 100%; margin-top: .1rem; }
 	.eq-main-wrap .eq-pic { inline-size: 3.75rem; block-size: 3.75rem; }
+}
+/* Desktop/tablet table: smaller model name and cells so «تک‌فاز ۳ حالتی بدون قطع» and codes sit on one line. */
+@media (width >= 80rem) {
+	.eq-table td.eq-td-main { font-size: .8125rem; min-inline-size: 12.5rem; }
+	.eq-table td.eq-td-main .eq-cell { font-weight: 700; }
+	.eq-table td:not(.eq-td-main):not(.eq-td-act):not(.eq-td-price) { font-size: .8125rem; }
+	.eq-table th { font-size: .75rem; }
+}
+/* Desktop/tablet: compact quantity + «افزودن به لیست» so the model columns get the room. */
+@media (width >= 80rem) {
+	.eq-table td.eq-td-act { padding-inline: .5rem; inline-size: 1%; white-space: nowrap; }
+	.eq-table .eq-act { gap: .35rem; }
+	.eq-table .eq-qty { block-size: 2rem; border-radius: 5px; }
+	.eq-table .eq-qty-in { inline-size: 2.1rem; font-size: .8125rem; }
+	.eq-table .eq-qty-btn { inline-size: 1.6rem; font-size: .875rem; }
+	.eq-table .eq-add { block-size: 2rem; min-block-size: 0; padding-block: 0; padding-inline: .6rem; font-size: .75rem; line-height: 1; border-radius: 5px; }
+	.eq-table .eq-add svg { inline-size: .875rem; block-size: .875rem; }
+	.eq-table .eq-add span { gap: .25rem; }
+}
+/* Desktop: the column header stays under the site header while a long model list scrolls (the wrap is no
+   longer a scroll container there — the compact table fits from 1280px up). */
+@media (width >= 80rem) {
+	.eq-table-wrap { overflow: visible; }
+	.eq-table thead th { position: sticky; top: calc(var(--header-live, var(--header-h, 4rem)) + var(--sticky-admin, 0px)); z-index: 5; box-shadow: inset 0 -1px 0 var(--eq-line); }
+}
+/* Desktop table: Latin codes (کد تیپ، جریان، سری) look larger than Persian at the same size — one step smaller. */
+@media (width >= 80rem) {
+	.eq-table td:not(.eq-td-main) .eq-cell bdi.lat { font-size: .75rem; }
+}
+/* Minimal model image: no frame or fill around the photo / line illustration (owner). */
+.eq-pic, .eq-pic--none { border: 0; background: none; border-radius: 4px; }
+.eq-pic:hover, .eq-pic:focus-visible { border: 0; opacity: .85; }
+.eq-pic:focus-visible { outline: 2px solid var(--eq-fg); outline-offset: 2px; }
+/* Desktop: the model table sits in a thin, rounded frame (owner: minimal box around the table). */
+@media (width >= 80rem) {
+	.eq-table-wrap { border: 1px solid var(--eq-line); border-radius: 8px; }
+	.eq-table { border-collapse: separate; border-spacing: 0; inline-size: 100%; }
+	.eq-table thead th:first-child { border-start-start-radius: 7px; }
+	.eq-table thead th:last-child { border-start-end-radius: 7px; }
+	.eq-table tbody tr:last-child td { border-bottom: 0; }
 }

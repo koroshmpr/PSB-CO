@@ -212,16 +212,9 @@ while ( have_posts() ) :
 					</thead>
 					<tbody>
 						<?php
-						// Model photos: once any model has one, every row gets the photo box (illustration when it has none)
-						// so the columns stay aligned.
-						$psb_any_pic = false;
-						foreach ( $psb_rows as $psb_rr ) {
-							if ( array_filter( array_map( 'absint', (array) ( $psb_rr['images'] ?? array() ) ), 'wp_attachment_is_image' ) ) {
-								$psb_any_pic = true;
-								break;
-							}
-						}
-						$psb_ill_url = $psb_any_pic ? psb_placeholder_url( psb_placeholder_key( $psb_id ), 'svg', true ) : '';
+						// Every model gets a photo box: its own photo, or the item's line illustration (owner, 2026-12-11).
+						$psb_any_pic = true;
+						$psb_ill_url = psb_placeholder_url( psb_placeholder_key( $psb_id ), 'svg', true );
 						foreach ( $psb_rows as $psb_r ) :
 							$psb_label = psb_eq_row_label( $psb_kind, $psb_r );
 							$psb_off   = 'out' === $psb_r['status'];
