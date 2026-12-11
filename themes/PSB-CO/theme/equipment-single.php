@@ -212,6 +212,16 @@ while ( have_posts() ) :
 					</thead>
 					<tbody>
 						<?php
+						// Model photos: once any model has one, every row gets the photo box (illustration when it has none)
+						// so the columns stay aligned.
+						$psb_any_pic = false;
+						foreach ( $psb_rows as $psb_rr ) {
+							if ( array_filter( array_map( 'absint', (array) ( $psb_rr['images'] ?? array() ) ), 'wp_attachment_is_image' ) ) {
+								$psb_any_pic = true;
+								break;
+							}
+						}
+						$psb_ill_url = $psb_any_pic ? psb_placeholder_url( psb_placeholder_key( $psb_id ), 'svg', true ) : '';
 						foreach ( $psb_rows as $psb_r ) :
 							$psb_label = psb_eq_row_label( $psb_kind, $psb_r );
 							$psb_off   = 'out' === $psb_r['status'];
@@ -226,11 +236,35 @@ while ( have_posts() ) :
 								foreach ( $psb_cols as $psb_c => $psb_cl ) :
 									$psb_val = psb_eq_cell( $psb_kind, $psb_r, $psb_c );
 									?>
-									<td data-th="<?php echo esc_attr( $psb_cl ); ?>"<?php echo $psb_first ? ' class="eq-td-main"' : ''; ?>>
-										<span class="eq-cell"><?php echo '' !== $psb_val ? psb_eq_val( $psb_val ) : '<span class="text-slate-400">—</span>'; // phpcs:ignore ?></span>
-										<?php if ( $psb_first && ! empty( $psb_r['note'] ) ) : ?>
-											<small class="eq-note"><?php echo psb_eq_val( $psb_r['note'] ); // phpcs:ignore ?></small>
+									<?php $psb_pics = $psb_first ? array_values( array_filter( array_map( 'absint', (array) ( $psb_r['images'] ?? array() ) ), 'wp_attachment_is_image' ) ) : array(); ?>
+									<td data-th="<?php echo esc_attr( $psb_cl ); ?>"<?php echo $psb_first ? ' class="eq-td-main' . ( $psb_pics ? ' has-pic' : '' ) . '"' : ''; ?>>
+										<?php $psb_box = $psb_first && $psb_any_pic; ?>
+										<?php if ( $psb_box ) : ?><div class="eq-main-wrap"><?php endif; ?>
+										<?php if ( $psb_box && ! $psb_pics ) : ?>
+											<span class="eq-pic eq-pic--none" aria-hidden="true"><img src="<?php echo esc_url( $psb_ill_url ); ?>" alt="" class="eq-pic-img" loading="lazy" width="52" height="52"></span>
 										<?php endif; ?>
+										<?php if ( $psb_pics ) : // model photos: thumbnail + «n عکس» open the lightbox (one gallery per model). ?>
+											<?php
+											$psb_pg  = 'eq-' . $psb_r['key'];
+											$psb_alt = $psb_title . ' — ' . $psb_label;
+											?>
+											<button type="button" class="eq-pic" data-lightbox="<?php echo esc_url( wp_get_attachment_image_url( $psb_pics[0], 'large' ) ); ?>" data-lightbox-title="<?php echo esc_attr( $psb_alt ); ?>" data-lightbox-group="<?php echo esc_attr( $psb_pg ); ?>" data-lightbox-nofull aria-label="<?php echo esc_attr( 'عکس ' . $psb_label ); ?>">
+												<?php echo wp_get_attachment_image( $psb_pics[0], 'thumbnail', false, array( 'alt' => $psb_alt, 'loading' => 'lazy', 'class' => 'eq-pic-img' ) ); ?>
+											</button>
+										<?php endif; ?>
+										<span class="eq-main-text">
+											<span class="eq-cell"><?php echo '' !== $psb_val ? psb_eq_val( $psb_val ) : '<span class="text-slate-400">—</span>'; // phpcs:ignore ?></span>
+											<?php if ( $psb_first && ! empty( $psb_r['note'] ) ) : ?>
+												<small class="eq-note"><?php echo psb_eq_val( $psb_r['note'] ); // phpcs:ignore ?></small>
+											<?php endif; ?>
+											<?php if ( count( $psb_pics ) > 1 ) : ?>
+												<button type="button" class="eq-pic-more" data-eq-picmore><?php echo psb_icon( 'eye', 'size-4' ); // phpcs:ignore ?><?php echo esc_html( psb_fa_num( count( $psb_pics ) ) . ' عکس' ); ?></button>
+												<?php foreach ( array_slice( $psb_pics, 1 ) as $psb_pid2 ) : ?>
+													<button type="button" hidden data-lightbox="<?php echo esc_url( wp_get_attachment_image_url( $psb_pid2, 'large' ) ); ?>" data-lightbox-title="<?php echo esc_attr( $psb_alt ); ?>" data-lightbox-group="<?php echo esc_attr( $psb_pg ); ?>" data-lightbox-nofull tabindex="-1"></button>
+												<?php endforeach; ?>
+											<?php endif; ?>
+										</span>
+										<?php if ( $psb_box ) : ?></div><?php endif; ?>
 									</td>
 									<?php
 									$psb_first = false;

@@ -463,3 +463,35 @@ html.eq-lock { overflow: hidden; }
 @media (width >= 64rem) {
 	.sticky-cta.eq-bar.has-items { left: 0; right: 0; margin-inline: auto; inline-size: max-content; max-inline-size: calc(100vw - 3rem); border-color: var(--eq-fg); box-shadow: 0 12px 32px rgba(20, 23, 28, .18); }
 }
+/* Model photos in the table: thumbnail next to the model, «n عکس» opens the model's gallery (lightbox). */
+.eq-main-wrap { display: flex; align-items: center; gap: .75rem; min-inline-size: 0; }
+.eq-main-wrap .eq-main-text { min-inline-size: 0; }
+.eq-main-text { display: grid; gap: .15rem; justify-items: start; }
+.eq-pic { flex: none; inline-size: 3.25rem; block-size: 3.25rem; padding: 0; border: 1px solid var(--eq-line); border-radius: 6px; background: #fff; overflow: hidden; cursor: zoom-in; transition: border-color .2s ease; }
+.eq-pic:hover, .eq-pic:focus-visible { border-color: var(--eq-fg); }
+.eq-pic-img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+.eq-pic-more { display: inline-flex; align-items: center; gap: .3rem; margin-top: .15rem; padding: 0; border: 0; background: none; color: var(--eq-muted); font: inherit; font-size: .75rem; font-weight: 500; cursor: pointer; }
+.eq-pic-more:hover, .eq-pic-more:focus-visible { color: #D60F1A; }
+/* Desktop table: smaller model name (fits next to filters, price and photo), switch codes such as (0-I-I) never
+   break, and a more compact quantity box + «افزودن به لیست» so the name column gets the room. */
+@media (width >= 48rem) {
+	.eq-table td.eq-td-main { font-size: .875rem; line-height: 1.6; min-inline-size: 10rem; }
+	.eq-table td.eq-td-main .eq-cell { font-weight: 700; }
+	.eq-table td { font-size: .875rem; }
+	.eq-table .eq-qty { block-size: 2.25rem; }
+	.eq-table .eq-qty-in { inline-size: 2.5rem; }
+	.eq-table .eq-qty button { inline-size: 2rem; }
+	.eq-table .eq-add { min-block-size: 2.25rem; padding-inline: .75rem; font-size: .8125rem; }
+}
+.eq-cell bdi.lat { white-space: nowrap; }
+.eq-pic--none { cursor: default; background: var(--eq-steel-50, #F3F5F8); }
+.eq-pic--none .eq-pic-img { object-fit: contain; padding: .25rem; opacity: .7; }
+/* Phones: compact card head — model name and its code side by side, «n عکس» under them, larger photo. */
+@media (width < 48rem) {
+	.eq-table td.eq-td-main { padding-bottom: .6rem; }
+	.eq-main-wrap { gap: .65rem; }
+	.eq-main-wrap .eq-main-text { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; row-gap: .1rem; line-height: 1.5; }
+	.eq-main-wrap .eq-note { display: inline; margin: 0; }
+	.eq-main-wrap .eq-pic-more { flex-basis: 100%; margin-top: .1rem; }
+	.eq-main-wrap .eq-pic { inline-size: 3.75rem; block-size: 3.75rem; }
+}

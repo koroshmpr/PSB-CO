@@ -116,6 +116,11 @@ function psb_eq_clean_row( $r, $kind ) {
 	$status        = sanitize_key( (string) ( $r['status'] ?? 'in' ) );
 	$out['status'] = isset( psb_eq_statuses()[ $status ] ) ? $status : 'in';
 	$out['price']  = (int) preg_replace( '/\D+/', '', psb_eq_latin( (string) ( $r['price'] ?? '' ) ) );
+	$imgs          = $r['images'] ?? array();
+	$imgs          = is_array( $imgs ) ? $imgs : explode( ',', (string) $imgs );
+	$out['images'] = array_values( array_unique( array_filter( array_map( 'absint', $imgs ), static function ( $id ) {
+		return $id && wp_attachment_is_image( $id );
+	} ) ) ); // model photos (attachment IDs), shown next to the model in the table.
 	return $out;
 }
 
@@ -508,6 +513,7 @@ function psb_eq_illustrations() {
 
 function psb_eq_box( $post ) {
 	wp_nonce_field( 'psb_eq_box', 'psb_eq_box_nonce' );
+	wp_enqueue_media();
 	$is    = psb_eq_is( $post );
 	$kind  = $is ? psb_eq_kind( $post->ID ) : 'mcb';
 	$rows  = $is ? psb_eq_rows( $post->ID ) : array();
@@ -559,7 +565,7 @@ function psb_eq_box( $post ) {
 					<?php foreach ( psb_eq_all_columns() as $c => $l ) : ?>
 						<th data-k="<?php echo esc_attr( implode( ' ', psb_eq_column_kinds( $c ) ) ); ?>"><?php echo esc_html( $l ); ?></th>
 					<?php endforeach; ?>
-					<th>توضیح</th><th style="width:140px">وضعیت</th><th style="width:130px">قیمت (تومان)</th><th style="width:40px"></th>
+					<th>توضیح</th><th style="width:150px">عکس مدل</th><th style="width:140px">وضعیت</th><th style="width:130px">قیمت (تومان)</th><th style="width:40px"></th>
 				</tr></thead>
 				<tbody>
 					<?php
@@ -581,6 +587,17 @@ function psb_eq_box( $post ) {
 		sel.addEventListener('change',cols); cols();
 		box.querySelector('[data-eq-addrow]').addEventListener('click',function(){var t=box.querySelector('[data-eq-tpl]').innerHTML.replace(/__i__/g,'n'+(n++));table.tBodies[0].insertAdjacentHTML('beforeend',t);cols();});
 		table.addEventListener('click',function(e){var b=e.target.closest('[data-eq-rm]');if(b&&confirm('این مدل حذف شود؟'))b.closest('tr').remove();});
+		// Model photos: WordPress media library, several images per model.
+		table.addEventListener('click',function(e){
+			var b=e.target.closest('[data-eq-pick]'); if(!b||!window.wp||!wp.media) return; e.preventDefault();
+			var box=b.closest('[data-eq-imgs]'), inp=box.querySelector('input'), th=box.querySelector('[data-eq-thumbs]');
+			var f=wp.media({title:'عکس‌های این مدل',button:{text:'ثبت عکس‌ها'},library:{type:'image'},multiple:'add'});
+			f.on('open',function(){var sel=f.state().get('selection');(inp.value?inp.value.split(','):[]).forEach(function(id){var a=wp.media.attachment(id);a.fetch();sel.add(a);});});
+			f.on('select',function(){var items=f.state().get('selection').toJSON();inp.value=items.map(function(a){return a.id;}).join(',');
+				th.innerHTML=items.map(function(a){var u=(a.sizes&&a.sizes.thumbnail?a.sizes.thumbnail.url:a.url);return '<img src="'+u+'" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:4px">';}).join('');
+				b.textContent=items.length?'ویرایش':'افزودن عکس';});
+			f.open();
+		});
 	})();
 	</script>
 	<?php
@@ -617,7 +634,14 @@ function psb_eq_box_row( $i, $r ) {
 	foreach ( psb_eq_all_columns() as $c => $l ) {
 		echo '<td data-k="' . esc_attr( implode( ' ', psb_eq_column_kinds( $c ) ) ) . '"><input type="text" dir="auto" name="' . esc_attr( $n . '[' . $c . ']' ) . '" value="' . esc_attr( $r[ $c ] ?? '' ) . '"' . ( 'poles' === $c ? ' placeholder="۱ تا ۴"' : '' ) . '></td>';
 	}
-	echo '<td><input type="text" dir="auto" name="' . esc_attr( $n ) . '[note]" value="' . esc_attr( $r['note'] ?? '' ) . '"></td><td><select name="' . esc_attr( $n ) . '[status]">';
+	$imgs  = array_filter( array_map( 'absint', (array) ( $r['images'] ?? array() ) ) );
+	$thumbs = '';
+	foreach ( $imgs as $iid ) {
+		$thumbs .= wp_get_attachment_image( $iid, array( 40, 40 ), false, array( 'style' => 'width:32px;height:32px;object-fit:cover;border-radius:4px' ) );
+	}
+	echo '<td><input type="text" dir="auto" name="' . esc_attr( $n ) . '[note]" value="' . esc_attr( $r['note'] ?? '' ) . '"></td>';
+	echo '<td><div data-eq-imgs style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><input type="hidden" name="' . esc_attr( $n ) . '[images]" value="' . esc_attr( implode( ',', $imgs ) ) . '"><span data-eq-thumbs style="display:flex;gap:3px;flex-wrap:wrap">' . $thumbs . '</span><button type="button" class="button button-small" data-eq-pick>' . ( $imgs ? 'ویرایش' : 'افزودن عکس' ) . '</button></div></td>'; // phpcs:ignore -- attachment markup.
+	echo '<td><select name="' . esc_attr( $n ) . '[status]">';
 	foreach ( psb_eq_statuses() as $k => $l ) {
 		echo '<option value="' . esc_attr( $k ) . '"' . selected( $r['status'] ?? 'in', $k, false ) . '>' . esc_html( $l ) . '</option>';
 	}

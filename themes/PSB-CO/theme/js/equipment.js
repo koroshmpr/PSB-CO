@@ -254,6 +254,7 @@
 			open(); return;
 		}
 		if ((t = e.target.closest('[data-eq-close]'))) { close(); return; }
+		if ((t = e.target.closest('[data-eq-picmore]'))) { var pic = t.closest('tr') && t.closest('tr').querySelector('.eq-pic'); if (pic) pic.click(); return; } // «n عکس» → the model's gallery
 		if ((t = e.target.closest('[data-eq-clear]'))) { if (list.length && window.confirm('همه اقلام لیست استعلام حذف شود؟')) { list = []; persist(); render(); } return; }
 		if ((t = e.target.closest('[data-eq-step]'))) {
 			var box = t.closest('.eq-qty'), inp = $('input', box), v = Math.max(1, Math.min(99999, qtyOf(inp.value) + parseInt(t.dataset.eqStep, 10)));

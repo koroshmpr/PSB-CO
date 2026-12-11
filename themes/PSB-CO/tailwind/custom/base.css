@@ -174,3 +174,20 @@ blockquote {
 .digits-form_submit-btn {
 	@apply w-full !py-4 !bg-primary cursor-pointer !text-white !rounded-2xl font-black !text-lg transition-all duration-300;
 }
+
+/* Phones/tablets: iOS zooms into any field whose text is under 16px. Every field the visitor types into or
+   picks from gets text-base (16px) with a text-xs placeholder (owner rule). Unlayered + !important so it wins
+   over component sizes (eq qty, search boxes, Gravity Forms, RFQ, OTP…). Checkboxes/radios/ranges are excluded. */
+@media (width < 64rem) {
+	input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
+	select,
+	textarea,
+	[contenteditable="true"] {
+		font-size: 1rem !important; /* text-base */
+	}
+
+	input::placeholder,
+	textarea::placeholder {
+		font-size: 0.75rem; /* text-xs */
+	}
+}
