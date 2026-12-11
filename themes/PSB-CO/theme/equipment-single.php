@@ -38,6 +38,7 @@ while ( have_posts() ) :
 	// Filters (rotary: current + series; MCB: poles when more than one).
 	$psb_filters = array();
 	if ( 'rotary' === $psb_kind ) {
+		$psb_filters['desc']    = array( 'نوع', array() ); // e.g. selector page: ۷-position volt / ۴-position volt / amp / discrepancy.
 		$psb_filters['current'] = array( 'جریان', array() );
 		$psb_filters['series']  = array( 'سری', array() );
 	} elseif ( 'mcb' === $psb_kind ) {
@@ -52,7 +53,7 @@ while ( have_posts() ) :
 		}
 	}
 	foreach ( $psb_filters as $psb_k => $psb_f ) {
-		if ( count( $psb_f[1] ) < 2 ) {
+		if ( count( $psb_f[1] ) < 2 || count( $psb_f[1] ) > 14 ) { // one value: nothing to filter; very many: search does it better.
 			unset( $psb_filters[ $psb_k ] );
 			continue;
 		}
@@ -130,7 +131,7 @@ while ( have_posts() ) :
 		</div>
 	</section>
 
-	<div class="container py-section-sm lg:py-section">
+	<div class="container pt-6 pb-section-sm lg:pt-10 lg:pb-section">
 		<section id="models" class="scroll-mt-32" aria-labelledby="eq-models-title" data-eq-models>
 			<div class="eq-models-head">
 				<div>
@@ -140,20 +141,56 @@ while ( have_posts() ) :
 				<p class="eq-count" data-eq-shown><?php echo esc_html( psb_fa_num( count( $psb_rows ) ) ); ?> مدل</p>
 			</div>
 
-			<?php if ( $psb_filters ) : ?>
-				<div class="eq-filters" role="group" aria-label="فیلتر مدل‌ها">
-					<?php foreach ( $psb_filters as $psb_k => $psb_f ) : ?>
-						<div class="eq-filter" data-eq-filter="<?php echo esc_attr( $psb_k ); ?>">
-							<span class="eq-filter-label"><?php echo esc_html( $psb_f[0] ); ?></span>
-							<button type="button" class="eq-chip" aria-pressed="true" data-value="">همه</button>
-							<?php foreach ( $psb_f[1] as $psb_v => $psb_l ) : ?>
-								<button type="button" class="eq-chip" aria-pressed="false" data-value="<?php echo esc_attr( $psb_v ); ?>"><?php echo psb_eq_val( $psb_l ); // phpcs:ignore ?></button>
+			<?php
+			// Counts per filter value (side panel / sheet).
+			$psb_fcount = array();
+			foreach ( $psb_rows as $psb_r ) {
+				foreach ( array_keys( $psb_filters ) as $psb_k ) {
+					$psb_v = (string) ( $psb_r[ $psb_k ] ?? '' );
+					$psb_fcount[ $psb_k ][ $psb_v ] = ( $psb_fcount[ $psb_k ][ $psb_v ] ?? 0 ) + 1;
+				}
+			}
+			$psb_side = count( $psb_rows ) > 3; // a search / filter column only pays off with more than a few models.
+			?>
+			<div class="eq-models-grid<?php echo $psb_side ? ' has-side' : ''; ?>">
+			<?php if ( $psb_side ) : ?>
+				<div class="eq-side">
+					<label class="eq-fsearch eq-only-desk eq-side-search"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="کد یا نوع مدل…" autocomplete="off"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label>
+					<dialog class="eq-fsheet<?php echo $psb_filters ? '' : ' eq-fsheet--mobile-only'; // no filter groups: desktop keeps only the search box ?>" data-eq-fsheet data-unit="مدل" aria-labelledby="eq-filter-title">
+						<div class="eq-fsheet-head">
+							<h2 id="eq-filter-title" tabindex="-1"><span class="lg:hidden">جستجو و فیلتر مدل‌ها</span><span class="max-lg:hidden">فیلتر مدل‌ها</span></h2>
+							<button type="button" class="eq-freset" data-eq-freset hidden>پاک کردن</button>
+							<button type="button" class="eq-drawer-close eq-fsheet-close" data-eq-fclose aria-label="بستن"><?php echo psb_icon( 'close', 'size-5' ); // phpcs:ignore ?></button>
+						</div>
+						<div class="eq-fsheet-body">
+							<label class="eq-fsearch eq-only-mob"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="کد یا نوع مدل…" autocomplete="off" enterkeyhint="search"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label>
+							<?php foreach ( $psb_filters as $psb_k => $psb_f ) : ?>
+								<fieldset class="eq-fgroup eq-fbrands<?php echo 'desc' === $psb_k ? ' is-wide' : ''; ?>">
+									<legend class="eq-fgroup-h"><?php echo esc_html( $psb_f[0] ); ?></legend>
+									<?php foreach ( $psb_f[1] as $psb_v => $psb_l ) : ?>
+										<label class="eq-fcheck"><input type="checkbox" value="<?php echo esc_attr( $psb_v ); ?>" data-eq-fgroup="<?php echo esc_attr( $psb_k ); ?>"><span class="eq-fcheck-box" aria-hidden="true"></span><span class="eq-fcheck-label"><?php echo psb_eq_val( $psb_l ); // phpcs:ignore ?></span><em><?php echo esc_html( psb_fa_num( $psb_fcount[ $psb_k ][ $psb_v ] ?? 0 ) ); ?></em></label>
+									<?php endforeach; ?>
+								</fieldset>
 							<?php endforeach; ?>
 						</div>
-					<?php endforeach; ?>
+						<div class="eq-fsheet-foot">
+							<button type="button" class="btn btn-primary btn-block" data-eq-fclose data-eq-fapply>نمایش <?php echo esc_html( psb_fa_num( count( $psb_rows ) ) ); ?> مدل</button>
+						</div>
+					</dialog>
 				</div>
 			<?php endif; ?>
-
+			<div class="eq-models-main">
+			<?php if ( $psb_side ) : ?>
+				<div class="eq-ftoolbar eq-ftoolbar--mobile">
+					<button type="button" class="eq-fbar" data-eq-fopen aria-haspopup="dialog">
+						<span class="eq-fbar-icon"><?php echo psb_icon( 'filter', 'size-5' ); // phpcs:ignore ?></span>
+						<span class="eq-fbar-text"><small>جستجو و فیلتر</small><b><?php echo esc_html( 'mcb' === $psb_kind ? 'کد، قطب' : 'کد، جریان، سری' ); ?></b></span>
+						<b class="eq-fbtn-n" data-eq-fcount hidden></b>
+						<span class="eq-fbar-count" data-eq-shown><?php echo esc_html( psb_fa_num( count( $psb_rows ) ) ); ?> مدل</span>
+						<?php echo psb_icon( 'chevron', 'size-4 eq-fbar-chev' ); // phpcs:ignore ?>
+					</button>
+				</div>
+			<?php endif; ?>
 			<div class="eq-table-wrap">
 				<table class="eq-table">
 					<caption class="sr-only">مدل‌های <?php echo esc_html( $psb_title ); ?></caption>
@@ -179,7 +216,7 @@ while ( have_posts() ) :
 								$psb_data .= ' data-f-' . $psb_k . '="' . esc_attr( (string) ( $psb_r[ $psb_k ] ?? '' ) ) . '"';
 							}
 							?>
-							<tr class="eq-row<?php echo $psb_off ? ' is-out' : ''; ?>" data-eq-row data-pid="<?php echo esc_attr( $psb_id ); ?>" data-key="<?php echo esc_attr( $psb_r['key'] ); ?>" data-title="<?php echo esc_attr( $psb_title ); ?>" data-label="<?php echo esc_attr( $psb_label ); ?>" data-url="<?php echo esc_url( $psb_url ); ?>"<?php echo $psb_data; // phpcs:ignore ?>>
+							<tr class="eq-row<?php echo $psb_off ? ' is-out' : ''; ?>" data-f-q="<?php echo esc_attr( $psb_label . ' ' . ( $psb_r['series'] ?? '' ) . ' ' . ( $psb_r['note'] ?? '' ) ); ?>" data-eq-row data-pid="<?php echo esc_attr( $psb_id ); ?>" data-key="<?php echo esc_attr( $psb_r['key'] ); ?>" data-title="<?php echo esc_attr( $psb_title ); ?>" data-label="<?php echo esc_attr( $psb_label ); ?>" data-url="<?php echo esc_url( $psb_url ); ?>"<?php echo $psb_data; // phpcs:ignore ?>>
 								<?php
 								$psb_first = true;
 								foreach ( $psb_cols as $psb_c => $psb_cl ) :
@@ -217,9 +254,11 @@ while ( have_posts() ) :
 						<?php endforeach; ?>
 					</tbody>
 				</table>
-				<p class="eq-empty" data-eq-empty hidden>مدلی با این فیلتر پیدا نشد.</p>
+				<p class="eq-empty" data-eq-empty hidden>مدلی با این جستجو یا فیلتر پیدا نشد.</p>
 			</div>
 			<p class="eq-foot-note"><?php echo esc_html( psb_eq_text( $psb_priced ? 'note_priced' : 'note_quote' ) ); ?></p>
+			</div>
+			</div>
 		</section>
 
 		<div class="inner-grid mt-12">

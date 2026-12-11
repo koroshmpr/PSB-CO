@@ -125,7 +125,7 @@ function psb_eq_enqueue() {
 add_action(
 	'wp_enqueue_scripts',
 	static function () {
-		if ( psb_eq_context() || ( function_exists( 'is_shop' ) && is_shop() ) ) {
+		if ( psb_eq_context() || ( function_exists( 'is_shop' ) && is_shop() ) || ( function_exists( 'is_product_category' ) && is_product_category() ) ) {
 			psb_eq_enqueue();
 		}
 	}

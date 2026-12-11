@@ -49,22 +49,60 @@ $psb_is = static function ( $t ) use ( $psb_term ) {
 	return $psb_term && (int) $psb_term->term_id === (int) $t->term_id;
 };
 $psb_shop = function_exists( 'is_shop' ) && is_shop();
+// Active group = the one that holds the current category (shop = switchboards).
+$psb_active_g = 0;
+foreach ( $psb_groups as $psb_i => $psb_g ) {
+	if ( $psb_term && ( $psb_is( $psb_g[0] ) || in_array( (int) $psb_term->term_id, array_map( static function ( $k ) { return (int) $k->term_id; }, $psb_g[2] ), true ) ) ) {
+		$psb_active_g = $psb_i;
+	}
+}
+$psb_split = count( $psb_groups ) > 1;
+
+/*
+ * part = segments: the two section switches above the content (all screens). Each: icon, name, short line (phones) /
+ * description + count (desktop). part = nav (default): side list (desktop) / chip row (phones) of the active section.
+ */
+if ( 'segments' === ( $args['part'] ?? 'nav' ) ) {
+	if ( ! $psb_split ) {
+		return;
+	}
+	?>
+	<nav class="cat-segs" aria-label="بخش‌های محصولات">
+		<?php
+		foreach ( $psb_groups as $psb_i => $psb_g ) :
+			list( $psb_top, $psb_n, , $psb_is_eq ) = $psb_g;
+			$psb_url = $psb_is_eq ? get_term_link( $psb_top ) : psb_shop_url();
+			?>
+			<a class="cat-seg" href="<?php echo esc_url( is_wp_error( $psb_url ) ? psb_shop_url() : $psb_url ); ?>"<?php echo $psb_i === $psb_active_g ? ' aria-current="true"' : ''; ?>>
+				<span class="cat-seg-icon"><?php echo psb_icon( $psb_is_eq ? 'breaker' : 'cabinet', 'size-6' ); // phpcs:ignore ?></span>
+				<span class="cat-seg-text">
+					<b><span class="lg:hidden"><?php echo esc_html( $psb_is_eq ? 'تجهیزات و قطعات' : $psb_top->name ); ?></span><span class="hidden lg:inline"><?php echo esc_html( $psb_top->name ); ?></span></b>
+					<small class="cat-seg-sub"><?php echo esc_html( $psb_is_eq ? 'کالای نو، موجود در انبار' : 'ساخت سفارشی' ); ?></small>
+					<small class="cat-seg-desc"><?php echo esc_html( $psb_is_eq ? 'کالای نو از موجودی انبار؛ مدل و تعداد را انتخاب کنید و لیست استعلام بفرستید' : 'طراحی و ساخت بر اساس نقشه تک‌خطی و مشخصات هر پروژه' ); ?></small>
+				</span>
+				<span class="cat-seg-count"><?php echo esc_html( psb_fa_num( $psb_is_eq ? $psb_n : $psb_panels ) ); ?><span class="max-lg:hidden"><?php echo esc_html( $psb_is_eq ? ' کالا' : ' محصول' ); ?></span></span>
+			</a>
+		<?php endforeach; ?>
+	</nav>
+	<?php
+	return;
+}
 ?>
 <nav class="min-w-0 lg:col-span-3" aria-label="دسته‌بندی محصولات">
 	<div class="cat-nav lg:sticky" style="top:calc(var(--header-h,4rem) + var(--wp-admin--admin-bar--height,0px) + 1.5rem)">
-		<p class="cat-nav-title">دسته‌بندی محصولات</p>
+		<p class="cat-nav-title"><span><?php echo esc_html( $psb_split ? 'دسته‌های ' . $psb_groups[ $psb_active_g ][0]->name : 'دسته‌بندی محصولات' ); ?></span></p>
 		<div class="cat-groups">
 			<?php
-			foreach ( $psb_groups as $psb_g ) :
+			foreach ( $psb_groups as $psb_i => $psb_g ) :
+				if ( $psb_split && $psb_i !== $psb_active_g ) {
+					continue; // the other section is one click away in the segments above.
+				}
 				list( $psb_top, $psb_n, $psb_kids, $psb_is_eq ) = $psb_g;
 				// Switchboards: «همه» = the shop (it lists switchboards only); equipment: its root category page.
 				$psb_all_url    = $psb_is_eq ? get_term_link( $psb_top ) : psb_shop_url();
 				$psb_all_active = $psb_is_eq ? $psb_is( $psb_top ) : ( $psb_shop || $psb_is( $psb_top ) );
-				$psb_sub        = $psb_is_eq ? ( function_exists( 'psb_eq_text' ) ? psb_eq_text( 'band_eyebrow' ) : '' ) : 'ساخت سفارشی';
-				$psb_hid        = 'cat-group-' . (int) $psb_top->term_id;
 				?>
-				<section class="cat-group" aria-labelledby="<?php echo esc_attr( $psb_hid ); ?>">
-					<p class="cat-group-head" id="<?php echo esc_attr( $psb_hid ); ?>"><span><?php echo esc_html( $psb_top->name ); ?></span><?php if ( $psb_sub ) : ?><small><?php echo esc_html( $psb_sub ); ?></small><?php endif; ?></p>
+				<section class="cat-group" aria-label="<?php echo esc_attr( $psb_top->name ); ?>">
 					<ul class="cat-list" role="list">
 						<li><?php echo $psb_link( $psb_all_url, 'همه ' . $psb_top->name, $psb_is_eq ? $psb_n : $psb_panels, 'grid', $psb_all_active ); // phpcs:ignore ?></li>
 						<?php foreach ( $psb_kids as $psb_kid ) : ?>

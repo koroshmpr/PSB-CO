@@ -503,8 +503,93 @@
 	/* Catalogue category navigation (template-parts/product/cat-nav.php): one group per top category
 	 * («تابلو برق»، «تجهیزات و قطعات برق»). Mobile: a labelled row of chips per group. Desktop: quiet list,
 	 * group head with a graphite rule, active row = light steel + red start bar. */
+	/* Section switch above the catalogue (template-parts/product/cat-nav.php part=segments), all screens:
+	 * «تابلو برق» | «تجهیزات و قطعات برق». Active = white card with a red icon; phones show a short line,
+	 * desktop a description + count. The side list / chip row below shows only the active section. */
+	.cat-segs {
+		@apply mb-3 grid grid-cols-2 gap-1 rounded-[8px] border border-line bg-slate-50 p-1 lg:mb-6 lg:gap-2 lg:p-1.5;
+	}
+
+	.cat-seg {
+		@apply flex min-h-11 items-center justify-center gap-1.5 rounded-[6px] px-1.5 py-1.5 text-slate-700 transition-colors duration-200 hover:text-foreground lg:min-h-16 lg:justify-start lg:gap-3.5 lg:px-4 lg:py-2;
+	}
+
+	.cat-seg:not([aria-current]):hover {
+		@apply bg-white/60;
+	}
+
+	.cat-seg-icon {
+		@apply grid shrink-0 place-items-center text-slate-400 lg:size-10 lg:rounded-[6px] lg:bg-white lg:shadow-[inset_0_0_0_1px_var(--color-line,#D9DEE5)];
+	}
+
+	.cat-seg-icon svg {
+		@apply size-4 lg:size-6;
+	}
+
+	.cat-seg-text {
+		@apply grid min-w-0 leading-6 lg:flex-1;
+	}
+
+	.cat-seg-text b {
+		@apply truncate text-[0.8125rem] font-bold lg:text-base lg:leading-7;
+	}
+
+	.cat-seg-sub {
+		@apply hidden;
+	}
+
+	.cat-seg-desc {
+		@apply hidden text-[0.8125rem] leading-6 text-slate-500 lg:block;
+	}
+
+	.cat-seg-count {
+		@apply inline-block shrink-0 rounded-[3px] bg-slate-200/60 px-1.5 text-[0.6875rem] leading-5 text-slate-600 tabular-nums lg:bg-slate-100 lg:px-2 lg:text-xs lg:leading-6;
+	}
+
+	@media (width < 24rem) {
+		.cat-segs {
+			@apply gap-0.5 p-0.5;
+		}
+
+		.cat-seg {
+			@apply gap-1 px-1;
+		}
+
+		.cat-seg-text b {
+			@apply text-xs;
+		}
+
+		.cat-seg-count {
+			@apply px-1;
+		}
+	}
+
+	@media (width < 22rem) {
+		.cat-seg-icon {
+			@apply hidden;
+		}
+	}
+
+	.cat-seg[aria-current] {
+		@apply bg-white text-foreground shadow-[0_1px_2px_rgb(20_23_28/0.08),inset_0_0_0_1px_var(--color-line,#D9DEE5)];
+	}
+
+	.cat-seg[aria-current] .cat-seg-icon {
+		@apply text-primary;
+	}
+
+	/* Desktop: the category list is a box, same shape as the filter box below it. */
+	.cat-nav {
+		@apply lg:rounded-[8px] lg:border lg:border-line lg:bg-white lg:p-3.5;
+	}
+
+	/* Side heading: light full-width rule, darker rule only as wide as the text. */
 	.cat-nav-title {
-		@apply mb-4 hidden text-xs font-semibold tracking-wide text-slate-500 lg:block;
+		@apply mb-2 hidden border-b border-line text-sm font-bold text-foreground lg:block;
+	}
+
+	.cat-nav-title > span {
+		@apply -mb-px inline-block border-b-2 border-foreground pb-2.5;
 	}
 
 	/* minmax(0,1fr) + min-w-0: a group never grows to its chip row's width (the row scrolls instead). */
@@ -516,16 +601,8 @@
 		@apply min-w-0;
 	}
 
-	.cat-group-head {
-		@apply mb-2 flex items-baseline gap-2 text-sm font-bold text-foreground lg:mb-1 lg:justify-between lg:border-b-2 lg:border-foreground lg:pb-2.5;
-	}
-
-	.cat-group-head small {
-		@apply text-xs font-normal text-slate-500;
-	}
-
 	.cat-list {
-		@apply -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0 lg:pt-1.5 lg:pb-0;
+		@apply -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0 lg:pt-0.5 lg:pb-0;
 		scrollbar-width: none;
 	}
 
@@ -581,6 +658,203 @@
 	.card--product .card-footer .link-arrow,
 	.card--product .card-footer .btn {
 		@apply whitespace-nowrap;
+	}
+
+	/* Shop / category grid on phones: two vertical cards per row (shop-style): illustration, category, title
+	 * (2 lines), full-width quote button. The whole card stays a link (.card-link::after). */
+	@media (width < 40rem) {
+		.catalogue-grid {
+			@apply grid-cols-2 gap-3;
+		}
+
+		.catalogue-grid .card--product .card-text,
+		.catalogue-grid .card--product .card-footer .link-arrow {
+			@apply hidden;
+		}
+
+		.catalogue-grid .card--product .card-body {
+			@apply gap-1 p-3 pb-2;
+		}
+
+		.catalogue-grid .card--product .card-eyebrow {
+			@apply text-[0.6875rem];
+		}
+
+		.catalogue-grid .card--product .card-title {
+			@apply line-clamp-2 min-h-[3em] text-sm leading-6;
+		}
+
+		.catalogue-grid .card--product .card-footer {
+			@apply border-0 px-3 pt-0 pb-3;
+		}
+
+		.catalogue-grid .card--product .card-footer .btn {
+			@apply relative z-[2] min-h-9 w-full px-2 text-[0.8125rem];
+		}
+	}
+
+	/* Site search modal: result tabs + typed cards (compact, familiar shapes per post type). */
+	.search-tabs {
+		@apply sticky top-0 z-[2] flex gap-1 overflow-x-auto border-b border-line bg-white px-3 sm:px-4;
+		scrollbar-width: none;
+	}
+
+	.search-tabs::-webkit-scrollbar {
+		display: none;
+	}
+
+	.search-tab {
+		@apply relative shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[0.8125rem] font-semibold text-slate-600 transition-colors hover:text-foreground;
+	}
+
+	.search-tab span:last-child {
+		@apply ms-0.5 text-xs font-normal text-slate-400;
+	}
+
+	.search-tab[aria-selected="true"] {
+		@apply text-foreground;
+		box-shadow: inset 0 -2px 0 var(--color-primary-600, #d60f1a);
+	}
+
+	.search-group + .search-group {
+		@apply mt-1 border-t border-line pt-1;
+	}
+
+	.search-group-head {
+		@apply flex items-center justify-between px-2 pt-2 pb-1.5 text-xs font-bold text-slate-700;
+	}
+
+	.search-more {
+		@apply inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:underline;
+	}
+
+	.search-pgrid {
+		@apply grid grid-cols-2 gap-2 px-1 pb-1 sm:grid-cols-4;
+	}
+
+	.search-pcard {
+		@apply flex flex-col overflow-hidden rounded-[6px] border border-line bg-white outline-none transition-colors hover:border-line-strong aria-selected:border-foreground;
+	}
+
+	.search-pcard-media {
+		@apply block aspect-[4/3] overflow-hidden border-b border-line bg-slate-50;
+	}
+
+	.search-pcard-media img {
+		@apply size-full object-cover;
+	}
+
+	.search-pcard-body {
+		@apply grid gap-0.5 p-2;
+	}
+
+	.search-pcard-title {
+		@apply line-clamp-2 text-[0.8125rem] font-bold leading-6 text-dark;
+	}
+
+	.search-pcard-meta {
+		@apply truncate text-[0.6875rem] text-slate-500;
+	}
+
+	.search-row {
+		@apply flex items-center gap-3 rounded-control px-2 py-1.5 outline-none transition-colors aria-selected:bg-slate-100;
+	}
+
+	.search-row-media {
+		@apply grid size-10 shrink-0 place-items-center overflow-hidden rounded-[6px] border border-line bg-slate-50 text-slate-500;
+	}
+
+	.search-row.is-article .search-row-media,
+	.search-row.is-media .search-row-media {
+		@apply h-12 w-16;
+	}
+
+	.search-row-media img {
+		@apply size-full object-cover;
+	}
+
+	.search-row-title {
+		@apply line-clamp-1 text-sm font-bold leading-6 text-dark;
+	}
+
+	.search-row-meta {
+		@apply block truncate text-xs text-slate-500;
+	}
+
+	.search-row-snippet {
+		@apply line-clamp-1 text-xs leading-6 text-slate-600 max-sm:hidden;
+	}
+
+	.search-all-link {
+		@apply mx-1 mt-2 flex items-center justify-between rounded-control border border-line px-3 py-2.5 text-sm font-semibold text-foreground hover:bg-slate-50;
+	}
+
+	[data-sr-region] {
+		@apply transition-opacity duration-150;
+	}
+
+	[data-sr-region].is-loading {
+		@apply pointer-events-none opacity-50;
+	}
+
+	/* Search results page: tab bar (not sticky) + one section per type. */
+	.search-tabs--page {
+		@apply static px-0;
+	}
+
+	.search-section {
+		@apply mt-10 first-of-type:mt-8;
+	}
+
+	.search-section-head {
+		@apply mb-4 flex items-baseline justify-between gap-4 border-b border-line pb-2.5;
+	}
+
+	.search-section-head h2 {
+		@apply text-lg font-bold text-foreground;
+	}
+
+	.search-section-head h2 span {
+		@apply text-sm font-normal text-slate-500;
+	}
+
+	/* Site search (modal + results page): stock line of equipment results. */
+	.search-badge i {
+		@apply size-[0.45rem] rounded-full bg-current;
+	}
+
+	.search-badge.is-in {
+		@apply text-[#15803D];
+	}
+
+	.search-badge.is-order {
+		@apply text-[#B45309];
+	}
+
+	/* Catalogue pages: compact header so products show on the first screen. */
+	.page-hero--compact {
+		@apply pt-3 pb-5 md:pt-5 md:pb-7;
+	}
+
+	.page-hero--compact .page-hero-title {
+		@apply mt-2 text-[1.625rem] leading-[1.5] md:text-[2.25rem];
+	}
+
+	/* Always two lines high (clamped and reserved), so switching shop ⇄ equipment never shifts the layout. */
+	.page-hero--compact .page-hero-lead {
+		@apply mt-2 line-clamp-2 min-h-14 text-[0.9375rem] leading-7;
+	}
+
+	.page-hero--compact .eyebrow {
+		@apply mt-3;
+	}
+
+	.catalogue-head {
+		@apply mb-4 flex items-baseline justify-between gap-4 border-b border-line pb-2.5 lg:mb-5;
+	}
+
+	.catalogue-head.is-quiet {
+		@apply max-lg:sr-only;
 	}
 
 	.card--product .card-text {

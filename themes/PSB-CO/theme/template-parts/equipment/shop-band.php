@@ -26,27 +26,25 @@ $psb_statuses = psb_catalogue_statuses();
 	<ul class="eq-tiles" role="list">
 		<?php
 		foreach ( $psb_cats as $psb_c ) :
-			list( $psb_t, $psb_n, $psb_icon ) = $psb_c;
+			list( $psb_t, $psb_n ) = $psb_c;
+			$psb_ids    = get_posts( array( 'post_type' => 'product', 'post_status' => $psb_statuses, 'numberposts' => 40, 'fields' => 'ids', 'orderby' => array( 'menu_order' => 'ASC', 'title' => 'ASC' ), 'tax_query' => array( array( 'taxonomy' => 'product_cat', 'terms' => $psb_t->term_id ) ) ) ); // phpcs:ignore
 			$psb_brands = array();
-			foreach ( get_posts( array( 'post_type' => 'product', 'post_status' => $psb_statuses, 'numberposts' => 30, 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => 'product_cat', 'terms' => $psb_t->term_id ) ) ) ) as $psb_pid ) { // phpcs:ignore
+			foreach ( $psb_ids as $psb_pid ) {
 				$psb_b = (string) get_post_meta( $psb_pid, '_psb_eq_brand', true );
 				if ( '' !== $psb_b ) {
 					$psb_brands[ $psb_b ] = true;
 				}
 			}
-			$psb_brands = array_keys( $psb_brands );
+			$psb_meta = psb_fa_num( $psb_n ) . ' کالا' . ( count( $psb_brands ) > 1 ? ' از ' . psb_fa_num( count( $psb_brands ) ) . ' برند' : '' );
 			?>
 			<li>
 				<a class="eq-tile" href="<?php echo esc_url( get_term_link( $psb_t ) ); ?>">
-					<span class="eq-tile-icon"><?php echo psb_icon( $psb_icon, 'size-7' ); // phpcs:ignore ?></span>
+					<span class="eq-tile-media"><?php echo $psb_ids ? psb_placeholder_img( psb_placeholder_key( $psb_ids[0] ), array( 'class' => 'size-full', 'loading' => 'lazy' ) ) : ''; // phpcs:ignore ?></span>
 					<span class="eq-tile-body">
 						<span class="eq-tile-title"><?php echo esc_html( $psb_t->name ); ?></span>
-						<span class="eq-tile-meta"><?php echo esc_html( psb_fa_num( $psb_n ) . ( count( $psb_brands ) > 1 ? ' کالا، ' . psb_fa_num( count( $psb_brands ) ) . ' برند' : ' کالا' ) ); ?></span>
-						<?php if ( count( $psb_brands ) > 1 ) : ?>
-							<span class="eq-tile-brands"><?php echo psb_lat( implode( '، ', array_slice( $psb_brands, 0, 5 ) ) . ( count( $psb_brands ) > 5 ? '، …' : '' ) ); // phpcs:ignore ?></span>
-						<?php endif; ?>
+						<span class="eq-tile-meta"><?php echo esc_html( $psb_meta ); ?></span>
+						<span class="eq-tile-go">مشاهده و استعلام <?php echo psb_icon( 'arrow', 'size-4' ); // phpcs:ignore ?></span>
 					</span>
-					<?php echo psb_icon( 'chevron', 'size-5 shrink-0 text-slate-400 eq-tile-chev' ); // phpcs:ignore ?>
 				</a>
 			</li>
 		<?php endforeach; ?>

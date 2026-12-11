@@ -78,34 +78,56 @@ $psb_cfg = array(
 				</a>
 			</div>
 
+			<!-- Result tabs: «همه» + one per type with results -->
+			<div x-show="query.trim().length >= 2 && tabs.length > 1" class="search-tabs" role="tablist" aria-label="نوع نتیجه">
+				<button type="button" role="tab" class="search-tab" :aria-selected="tab === 'all'" @click="setTab('all')">همه <span x-text="faNum(allCount)"></span></button>
+				<template x-for="t in tabs" :key="t.type">
+					<button type="button" role="tab" class="search-tab" :aria-selected="tab === t.type" @click="setTab(t.type)"><span x-text="t.label"></span> <span x-text="faNum(t.count)"></span></button>
+				</template>
+			</div>
+
 			<!-- Results (combobox listbox) -->
 			<div x-show="query.trim().length >= 2 && groups.length" role="listbox" id="psb-search-list" aria-label="نتایج جستجو" class="p-2 sm:p-3">
 				<template x-for="g in groups" :key="g.type">
-					<div role="group" :aria-labelledby="'psb-g-' + g.type" class="mb-2">
-						<div class="flex items-center justify-between px-3 pb-1 pt-3">
-							<p class="text-xs font-semibold text-slate-600" :id="'psb-g-' + g.type"><span x-text="g.label"></span> <span class="text-slate-600" x-text="'(' + faNum(g.count) + ')'"></span></p>
-							<a x-show="g.count > g.items.length" :href="g.more" class="text-xs font-semibold text-primary-700 hover:underline" tabindex="-1">همه</a>
+					<div role="group" :aria-labelledby="'psb-g-' + g.type" class="search-group">
+						<div x-show="tab === 'all'" class="search-group-head">
+							<p :id="'psb-g-' + g.type"><span x-text="g.label"></span> <span class="text-slate-500" x-text="'(' + faNum(g.count) + ')'"></span></p>
+							<a x-show="g.count > g.items.length" :href="g.more" class="search-more" tabindex="-1">همه <span x-text="faNum(g.count)"></span> <?php echo psb_icon( 'arrow', 'size-3.5' ); // phpcs:ignore ?></a>
 						</div>
-						<template x-for="it in g.items" :key="it.id">
-							<a role="option" :id="'psb-opt-' + it.idx" :href="it.url" :aria-selected="active === it.idx"
-								@mouseenter="active = it.idx" @click="remember()"
-								class="flex items-start gap-3 rounded-control px-3 py-2.5 outline-none transition-colors aria-selected:bg-slate-100"
-								tabindex="-1">
-								<span class="icon-tile !size-10 shrink-0 overflow-hidden !p-0">
-									<template x-if="it.thumb"><img :src="it.thumb" alt="" width="40" height="40" loading="eager" decoding="async" class="size-full object-cover"></template>
+						<p x-show="tab !== 'all'" class="sr-only" :id="'psb-g-' + g.type" x-text="g.label"></p>
+
+						<!-- Products (switchboards + equipment): card grid -->
+						<div x-show="g.kind === 'product'" class="search-pgrid">
+							<template x-for="it in g.kind === 'product' ? g.items : []" :key="it.id">
+								<a role="option" :id="'psb-opt-' + it.idx" :href="it.url" :aria-selected="active === it.idx" @mouseenter="active = it.idx" @click="remember()" class="search-pcard" tabindex="-1">
+									<span class="search-pcard-media"><img :src="it.thumb" alt="" loading="lazy" decoding="async"></span>
+									<span class="search-pcard-body">
+										<span class="search-hl search-pcard-title" x-html="it.title"></span>
+										<span x-show="it.meta" class="search-pcard-meta" x-html="it.metaHtml || ''"></span>
+										<span x-show="it.badge" class="search-badge text-[0.6875rem] font-semibold" :class="it.badge === 'تأمین با استعلام' ? 'is-order' : 'is-in'"><i aria-hidden="true"></i><span x-text="it.badge"></span></span>
+									</span>
+								</a>
+							</template>
+						</div>
+
+						<!-- Articles / projects / services / documents: rows -->
+						<template x-for="it in g.kind !== 'product' ? g.items : []" :key="it.id">
+							<a role="option" :id="'psb-opt-' + it.idx" :href="it.url" :aria-selected="active === it.idx" @mouseenter="active = it.idx" @click="remember()" class="search-row" :class="'is-' + g.kind" tabindex="-1">
+								<span class="search-row-media">
+									<template x-if="it.thumb"><img :src="it.thumb" alt="" loading="lazy" decoding="async"></template>
 									<template x-if="!it.thumb"><svg class="size-5" aria-hidden="true"><use :href="'#i-' + (icons[it.type] || 'doc')"></use></svg></template>
 								</span>
 								<span class="min-w-0 flex-1">
-									<span class="search-hl block truncate text-sm font-bold text-dark" x-html="it.title"></span>
-									<span x-show="it.meta" class="block truncate text-xs font-medium text-slate-600" x-text="it.meta"></span>
-									<span class="search-hl mt-0.5 line-clamp-2 text-xs leading-6 text-slate-600" x-html="it.snippet"></span>
+									<span class="search-hl search-row-title" x-html="it.title"></span>
+									<span x-show="it.meta" class="search-row-meta" x-html="it.metaHtml || ''"></span>
+									<span x-show="it.snippet && g.kind === 'article'" class="search-hl search-row-snippet" x-html="it.snippet"></span>
 								</span>
 							</a>
 						</template>
 					</div>
 				</template>
-				<a :href="resultsUrl()" class="mx-1 mt-1 flex items-center justify-between rounded-control border border-line px-3 py-3 text-sm font-semibold text-foreground hover:bg-slate-50">
-					<span x-text="'مشاهده همه ' + faNum(total) + ' نتیجه برای «' + query.trim() + '»'"></span>
+				<a :href="resultsUrl()" class="search-all-link">
+					<span x-text="tab === 'all' ? 'مشاهده همه ' + faNum(allCount) + ' نتیجه برای «' + query.trim() + '»' : 'مشاهده همه ' + faNum(total) + ' نتیجه در این بخش'"></span>
 					<?php echo psb_icon( 'arrow', 'btn-arrow size-4' ); // phpcs:ignore ?>
 				</a>
 			</div>

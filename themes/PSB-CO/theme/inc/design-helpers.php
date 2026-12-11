@@ -366,6 +366,7 @@ function psb_icon_paths() {
 		// Equipment / parts (stock items)
 		'breaker'   => '<rect x="7" y="3" width="10" height="18" rx="1"/><path d="M7 8h10M7 16h10"/><rect x="10" y="10" width="4" height="4" rx=".5"/><path d="M12 3v2M12 19v2"/>',
 		'rotary'    => '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5V9M5.5 6.5l1 1M18.5 6.5l-1 1"/>',
+		'filter'    => '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
 		'terminal'  => '<rect x="8" y="3" width="8" height="18" rx="1"/><circle cx="12" cy="7.5" r="1.6"/><circle cx="12" cy="16.5" r="1.6"/><path d="M4 12h16"/>',
 	);
 }

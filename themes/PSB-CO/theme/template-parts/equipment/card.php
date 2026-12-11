@@ -28,7 +28,7 @@ $psb_kind  = psb_eq_kind( $psb_id );
 			<p class="eq-card-brand"><?php echo psb_eq_val( $psb_brand ); // phpcs:ignore ?></p>
 		<?php endif; ?>
 		<<?php echo esc_html( $psb_tag ); ?> class="eq-card-title"><a href="<?php echo esc_url( $psb_url ); ?>"><?php echo psb_lat( $psb_title ); // phpcs:ignore ?></a></<?php echo esc_html( $psb_tag ); ?>>
-		<p class="eq-card-facts"><?php echo implode( '<span class="eq-sep" aria-hidden="true"></span>', psb_eq_facts( $psb_id ) ); // phpcs:ignore -- escaped in helpers ?></p>
+		<p class="eq-card-facts"><?php foreach ( psb_eq_facts( $psb_id ) as $psb_f ) { echo '<span class="eq-fact">' . $psb_f . '</span>'; } // phpcs:ignore -- escaped in helpers ?></p>
 		<div class="eq-card-foot">
 			<?php echo psb_eq_stock_badge( $psb_id ); // phpcs:ignore ?>
 			<?php if ( $psb_sum['min'] ) : ?>

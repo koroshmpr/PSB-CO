@@ -38,8 +38,9 @@ function psb_eq_text( $key ) {
 
 /** Destinations of equipment inquiry lists (empty field = the RFQ default destination). */
 function psb_eq_route() {
-	// Defaults until the dashboard field is saved: Bale → «فروش کالا سایت» (5298938833, owner 2026-12-11), Telegram → @psbrequests.
-	$def = array( 'bale' => '5298938833', 'telegram' => '@psbrequests', 'email' => '' );
+	// Defaults until the dashboard field is saved (owner, 2026-12-11): Bale → «فروش کالا سایت» (5298938833),
+	// Telegram → «فروشگاه سایت PSB» (-1006099391141). Both bots are admins there.
+	$def = array( 'bale' => '5298938833', 'telegram' => '-1006099391141', 'email' => '' );
 	$r   = get_option( 'psb_eq_route', null );
 	return is_array( $r ) ? array_merge( $def, array_intersect_key( $r, $def ) ) : $def;
 }
@@ -176,6 +177,13 @@ function psb_eq_import_zip( $zip_file, $status = 'draft' ) {
 		} else {
 			$r           = wp_insert_term( sanitize_text_field( $c['name'] ), 'product_cat', array( 'slug' => sanitize_title( $c['slug'] ), 'parent' => $parent, 'description' => wp_kses_post( $c['description'] ?? '' ) ) );
 			$terms[ $k ] = is_wp_error( $r ) ? 0 : (int) $r['term_id'];
+			if ( $terms[ $k ] ) { // Rank Math title / description (editable in the category screen afterwards).
+				foreach ( array( 'seo_title' => 'rank_math_title', 'seo_desc' => 'rank_math_description' ) as $src => $meta ) {
+					if ( ! empty( $c[ $src ] ) ) {
+						update_term_meta( $terms[ $k ], $meta, sanitize_text_field( $c[ $src ] ) );
+					}
+				}
+			}
 		}
 	}
 
@@ -214,6 +222,12 @@ function psb_eq_import_zip( $zip_file, $status = 'draft' ) {
 			update_post_meta( $id, '_psb_eq_delivery', sanitize_text_field( $p['delivery'] ?? '' ) );
 			update_post_meta( $id, '_psb_eq_ill', sanitize_key( $p['illustration'] ?? '' ) );
 			update_post_meta( $id, '_psb_eq_rows', $rows );
+			foreach ( array( 'seo_title' => 'rank_math_title', 'seo_desc' => 'rank_math_description' ) as $src => $meta ) {
+				if ( ! empty( $p[ $src ] ) ) {
+					update_post_meta( $id, $meta, sanitize_text_field( $p[ $src ] ) );
+				}
+			}
+			update_post_meta( $id, 'rank_math_focus_keyword', sanitize_text_field( $p['title'] ) );
 		} else {
 			$old  = psb_eq_rows( $id );
 			$have = wp_list_pluck( $old, 'key' );

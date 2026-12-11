@@ -21,7 +21,9 @@ $psb_has_nav = true;
 
 $psb_title = $psb_term ? $psb_term->name : 'محصولات';
 $psb_desc  = $psb_term ? trim( (string) $psb_term->description ) : '';
-$psb_lead  = $psb_desc ? wp_trim_words( wp_strip_all_tags( $psb_desc ), 34, '…' ) : 'طراحی و ساخت سفارشی تابلوهای برق فشار متوسط، فشار ضعیف و فرمان و کنترل بر اساس نقشه تک‌خطی و مشخصات فنی هر پروژه. قیمت هر تابلو پس از بررسی مشخصات پروژه اعلام می‌شود.';
+$psb_lead  = $psb_desc ? wp_trim_words( wp_strip_all_tags( $psb_desc ), 34, '…' ) : ( $psb_eq_root
+	? 'تابلوهای برق با طراحی و ساخت سفارشی برای هر پروژه، و تجهیزات و قطعات برق نو از موجودی انبار.'
+	: 'طراحی و ساخت سفارشی تابلوهای برق فشار متوسط، فشار ضعیف و فرمان و کنترل بر اساس نقشه تک‌خطی و مشخصات فنی هر پروژه. قیمت هر تابلو پس از بررسی مشخصات پروژه اعلام می‌شود.' );
 
 get_template_part(
 	'template-parts/global/page-hero',
@@ -30,27 +32,83 @@ get_template_part(
 		'title'   => $psb_title,
 		'eyebrow' => $psb_term ? 'محصولات' : 'کاتالوگ محصولات',
 		'lead'    => $psb_lead,
+		'class'   => 'page-hero--compact',
 	)
 );
 
 ?>
-<section class="container py-section-sm lg:py-section" aria-labelledby="catalogue-title">
-	<div class="grid gap-8 lg:grid-cols-12 lg:gap-6">
-		<?php get_template_part( 'template-parts/product/cat-nav', null, array( 'term' => $psb_term ) ); ?>
+<section class="container pt-4 pb-section-sm lg:pt-7 lg:pb-section" aria-labelledby="catalogue-title">
+	<?php get_template_part( 'template-parts/product/cat-nav', null, array( 'term' => $psb_term, 'part' => 'segments' ) ); ?>
+	<?php
+	// Switchboard categories for the phone sheet («دسته‌بندی»): the section's root + its children with products.
+	$psb_sb_root = null;
+	foreach ( (array) get_terms( array( 'taxonomy' => 'product_cat', 'parent' => 0, 'hide_empty' => false, 'exclude' => array_filter( array( $psb_default, $psb_eq_root ? $psb_eq_root->term_id : 0 ) ) ) ) as $psb_t ) {
+		if ( is_object( $psb_t ) && psb_cat_count( $psb_t ) > 0 ) {
+			$psb_sb_root = $psb_t;
+			break;
+		}
+	}
+	$psb_sb_kids = $psb_sb_root ? array_values( array_filter( (array) get_terms( array( 'taxonomy' => 'product_cat', 'parent' => $psb_sb_root->term_id, 'hide_empty' => false, 'orderby' => 'term_order' ) ), static function ( $k ) { return is_object( $k ) && psb_cat_count( $k ) > 0; } ) ) : array();
+	$psb_cur_name = $psb_term ? $psb_term->name : ( $psb_sb_root ? 'همه ' . $psb_sb_root->name : '' );
+	?>
+	<div class="grid lg:grid-cols-12 lg:gap-6">
+		<div class="eq-side min-w-0 lg:col-span-3 lg:self-start">
+			<?php if ( $psb_sb_kids ) : ?><label class="eq-fsearch eq-only-desk eq-side-search"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="جستجوی نام تابلو…" autocomplete="off"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label><?php endif; ?>
+			<div class="<?php echo $psb_sb_kids ? 'max-lg:hidden' : ''; ?>"><?php get_template_part( 'template-parts/product/cat-nav', null, array( 'term' => $psb_term ) ); ?></div>
+			<?php if ( $psb_sb_kids ) : ?>
+				<dialog class="eq-fsheet eq-fsheet--mobile-only" data-eq-fsheet data-unit="محصول" aria-labelledby="eq-filter-title">
+					<div class="eq-fsheet-head">
+						<h2 id="eq-filter-title" tabindex="-1"><span class="lg:hidden">دسته‌بندی و جستجو</span><span class="max-lg:hidden">جستجو</span></h2>
+						<button type="button" class="eq-drawer-close eq-fsheet-close" data-eq-fclose aria-label="بستن"><?php echo psb_icon( 'close', 'size-5' ); // phpcs:ignore ?></button>
+					</div>
+					<div class="eq-fsheet-body">
+						<label class="eq-fsearch eq-only-mob"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="نام تابلو…" autocomplete="off" enterkeyhint="search"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label>
+						<section class="eq-fgroup lg:hidden" aria-label="دسته‌بندی">
+						<h3 class="eq-fgroup-h">دسته‌بندی</h3>
+						<ul class="eq-fcats" role="list">
+							<?php
+							$psb_rows = array( array( psb_shop_url(), 'همه ' . $psb_sb_root->name, psb_cat_count( $psb_sb_root ), 'grid', ! $psb_term || (int) $psb_term->term_id === (int) $psb_sb_root->term_id ) );
+							foreach ( $psb_sb_kids as $psb_k ) {
+								$psb_rows[] = array( get_term_link( $psb_k ), $psb_k->name, psb_cat_count( $psb_k ), psb_cat_icon( $psb_k ), $psb_term && (int) $psb_term->term_id === (int) $psb_k->term_id );
+							}
+							foreach ( $psb_rows as $psb_r ) :
+								?>
+								<li><a class="eq-fcat" href="<?php echo esc_url( $psb_r[0] ); ?>"<?php echo $psb_r[4] ? ' aria-current="page"' : ''; ?>><span class="eq-fcat-radio" aria-hidden="true"></span><?php echo psb_icon( $psb_r[3], 'size-5 shrink-0' ); // phpcs:ignore ?><span class="eq-fcat-label"><?php echo esc_html( $psb_r[1] ); ?></span><em><?php echo esc_html( psb_fa_num( $psb_r[2] ) ); ?></em></a></li>
+							<?php endforeach; ?>
+						</ul>
+						</section>
+					</div>
+					<div class="eq-fsheet-foot">
+						<button type="button" class="btn btn-primary btn-block" data-eq-fclose data-eq-fapply>نمایش <?php echo esc_html( psb_fa_num( (int) $wp_query->found_posts ) ); ?> محصول</button>
+					</div>
+				</dialog>
+			<?php endif; ?>
+		</div>
 
 		<div class="min-w-0 lg:col-span-9">
-			<div class="mb-6 flex items-baseline justify-between gap-4 border-b border-line pb-3">
+			<?php if ( $psb_sb_kids ) : ?>
+				<div class="eq-ftoolbar eq-ftoolbar--mobile">
+					<button type="button" class="eq-fbar" data-eq-fopen aria-haspopup="dialog">
+						<span class="eq-fbar-icon"><?php echo psb_icon( 'filter', 'size-5' ); // phpcs:ignore ?></span>
+						<span class="eq-fbar-text"><small>دسته‌بندی و جستجو</small><b><?php echo esc_html( $psb_cur_name ); ?></b></span>
+						<b class="eq-fbtn-n" data-eq-fcount hidden></b>
+						<span class="eq-fbar-count" data-eq-shown><?php echo esc_html( psb_fa_num( (int) $wp_query->found_posts ) ); ?> محصول</span>
+						<?php echo psb_icon( 'chevron', 'size-4 eq-fbar-chev' ); // phpcs:ignore ?>
+					</button>
+				</div>
+			<?php endif; ?>
+			<div class="catalogue-head<?php echo ( ! $psb_term && $psb_eq_root ) || $psb_sb_kids ? ' is-quiet' : ''; ?>">
 				<h2 id="catalogue-title" class="text-base font-semibold text-foreground"><?php echo esc_html( $psb_term ? 'محصولات ' . $psb_term->name : ( $psb_eq_root ? 'تابلو برق — ساخت سفارشی' : 'همه محصولات' ) ); ?></h2>
-				<p class="text-sm text-slate-600"><?php echo esc_html( psb_fa_num( (int) $wp_query->found_posts ) ); ?> محصول</p>
+				<p class="text-sm text-slate-600" data-eq-shown><?php echo esc_html( psb_fa_num( (int) $wp_query->found_posts ) ); ?> محصول</p>
 			</div>
 
 			<?php if ( have_posts() ) : ?>
-				<ul class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3" role="list">
+				<ul class="catalogue-grid grid gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3" role="list" data-eq-cards>
 					<?php
 					while ( have_posts() ) :
 						the_post();
 						?>
-						<li class="flex">
+						<li class="flex" data-f-q="<?php echo esc_attr( get_the_title() . ' ' . ( psb_product_primary_cat( get_the_ID() ) ? psb_product_primary_cat( get_the_ID() )->name : '' ) ); ?>">
 							<?php
 							get_template_part(
 								'template-parts/product/card/product-card',
@@ -65,6 +123,7 @@ get_template_part(
 						</li>
 					<?php endwhile; ?>
 				</ul>
+				<p class="eq-empty" data-eq-empty hidden>محصولی با این جستجو پیدا نشد.</p>
 				<?php psb_pagination(); ?>
 			<?php else : ?>
 				<?php

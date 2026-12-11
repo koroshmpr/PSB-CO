@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const PSB_SEARCH_INDEX_KEY = 'psb_search_index_v4';
+const PSB_SEARCH_INDEX_KEY = 'psb_search_index_v6'; // v6: equipment as virtual type «equipment», tabs + card kinds in the response.
 const PSB_SEARCH_VER_KEY   = 'psb_search_ver';
 
 /**
@@ -32,7 +32,8 @@ const PSB_SEARCH_VER_KEY   = 'psb_search_ver';
  */
 function psb_search_types() {
 	$types = array(
-		'product'         => array( 'محصولات', 'cabinet' ),
+		'product'         => array( 'تابلو برق', 'cabinet' ),
+		'equipment'       => array( 'تجهیزات و قطعات برق', 'breaker' ), // virtual: products with _psb_eq_kind (inc/equipment/).
 		'services'        => array( 'خدمات و امکانات', 'cog' ),
 		'confirmation'    => array( 'تأییدیه‌ها', 'seal' ),
 		'type-test'       => array( 'آزمون‌های نوعی', 'report' ),
@@ -47,7 +48,7 @@ function psb_search_types() {
 	return array_filter(
 		$types,
 		function ( $key ) {
-			return post_type_exists( $key );
+			return post_type_exists( $key ) || ( 'equipment' === $key && function_exists( 'psb_eq_is' ) );
 		},
 		ARRAY_FILTER_USE_KEY
 	);
@@ -227,7 +228,7 @@ function psb_search_index() {
 		return $index;
 	}
 
-	$types   = array_keys( psb_search_types() );
+	$types   = array_values( array_filter( array_keys( psb_search_types() ), 'post_type_exists' ) );
 	$exclude = array();
 	foreach ( array( 'login', 'cart', 'checkout', 'my-account', 'compare' ) as $slug ) {
 		$p = get_page_by_path( $slug );
@@ -284,7 +285,7 @@ function psb_search_index() {
 
 		$index[] = array(
 			'id' => $p->ID,
-			'y'  => $p->post_type,
+			'y'  => ( 'product' === $p->post_type && function_exists( 'psb_eq_is' ) && psb_eq_is( $p ) ) ? 'equipment' : $p->post_type,
 			'ti' => html_entity_decode( get_the_title( $p ), ENT_QUOTES, 'UTF-8' ),
 			't'  => psb_search_normalize( get_the_title( $p ) ),
 			'm'  => psb_search_normalize( $meta_text ),
@@ -423,6 +424,7 @@ function psb_search_run( $q, $type = 'all' ) {
 
 	$boost = array(
 		'product'      => 3,
+		'equipment'    => 3,
 		'confirmation' => 2,
 		'type-test'    => 2,
 		'services'     => 1.5,
@@ -560,8 +562,19 @@ function psb_search_meta_line( $id, $type ) {
 		case 'portfolio':
 			return (string) psb_field( 'client_name', '', $id ) ?: (string) psb_field( 'project_location', '', $id );
 		case 'product':
-			$terms = get_the_terms( $id, 'product_cat' );
-			return ( $terms && ! is_wp_error( $terms ) ) ? $terms[0]->name : '';
+			$cat = function_exists( 'psb_product_primary_cat' ) ? psb_product_primary_cat( $id ) : null;
+			return $cat ? $cat->name : '';
+		case 'equipment':
+			// «AEG Elfa، ۳ مدل، ۶ تا ۲۰ آمپر» — brand + models + current range (no «·»: it reads like a Persian zero).
+			$parts = array_filter( array( function_exists( 'psb_eq_brand_line' ) ? psb_eq_brand_line( $id ) : '' ) );
+			if ( function_exists( 'psb_eq_summary' ) ) {
+				$s       = psb_eq_summary( $id );
+				$parts[] = psb_fa_num( $s['rows'] ) . ' مدل';
+				if ( $s['amps'] ) {
+					$parts[] = $s['amps'];
+				}
+			}
+			return implode( '، ', $parts );
 		case 'post':
 			return get_the_date( '', $id );
 	}
@@ -582,18 +595,58 @@ function psb_search_items( $hits, $units ) {
 		if ( ! $doc ) {
 			continue;
 		}
-		$thumb   = get_the_post_thumbnail_url( $h['id'], 'thumbnail' );
+		// Products (switchboards and equipment) show their line illustration, like the catalogue cards.
+		$is_prod = in_array( $h['type'], array( 'product', 'equipment' ), true ) && function_exists( 'psb_placeholder_url' );
+		$thumb   = $is_prod ? psb_placeholder_url( psb_placeholder_key( $h['id'] ), 'webp' ) : get_the_post_thumbnail_url( $h['id'], 'doc' === psb_search_kind( $h['type'] ) ? 'thumbnail' : 'medium' );
+		$meta    = psb_brand_fix( psb_search_meta_line( $h['id'], $h['type'] ) );
+		$snippet = psb_search_highlight( psb_search_snippet( $doc, $units ), $units );
+		$badge   = '';
+		if ( 'equipment' === $h['type'] && function_exists( 'psb_eq_summary' ) ) {
+			$s       = psb_eq_summary( $h['id'] );
+			$badge   = $s['in'] ? ( $s['in'] === $s['rows'] ? 'موجود در انبار' : psb_fa_num( $s['in'] ) . ' مدل موجود در انبار' ) : 'تأمین با استعلام';
+			$snippet = '';
+		}
 		$items[] = array(
-			'id'      => $h['id'],
-			'type'    => $h['type'],
-			'title'   => psb_search_highlight( $doc['ti'], $units ),
-			'url'     => get_permalink( $h['id'] ),
-			'snippet' => psb_search_highlight( psb_search_snippet( $doc, $units ), $units ),
-			'meta'    => psb_brand_fix( psb_search_meta_line( $h['id'], $h['type'] ) ),
-			'thumb'   => $thumb ? $thumb : '',
+			'id'       => $h['id'],
+			'type'     => $h['type'],
+			'title'    => function_exists( 'psb_lat_content' ) ? psb_lat_content( psb_search_highlight( $doc['ti'], $units ) ) : psb_search_highlight( $doc['ti'], $units ),
+			'url'      => get_permalink( $h['id'] ),
+			'snippet'  => function_exists( 'psb_lat_content' ) ? psb_lat_content( $snippet ) : $snippet,
+			'meta'     => $meta,
+			// Each «، »-separated part on its own (a Latin brand next to Persian text keeps its spacing / order).
+			'metaHtml' => function_exists( 'psb_eq_val' ) ? implode( '، ', array_map( 'psb_eq_val', explode( '، ', $meta ) ) ) : ( function_exists( 'psb_lat' ) ? psb_lat( $meta ) : esc_html( $meta ) ),
+			'badge'    => $badge,
+			'kind'     => psb_search_kind( $h['type'] ),
+			'thumb'    => $thumb ? $thumb : '',
 		);
 	}
 	return $items;
+}
+
+/** Card kind of a result type (modal + results page layouts). */
+function psb_search_kind( $type ) {
+	switch ( $type ) {
+		case 'product':
+		case 'equipment':
+			return 'product';
+		case 'post':
+			return 'article';
+		case 'portfolio':
+		case 'services':
+			return 'media';
+	}
+	return 'doc';
+}
+
+/** Tabs: every type with results, in display order, with counts (independent of the item budget). */
+function psb_search_tabs( $counts ) {
+	$tabs = array();
+	foreach ( psb_search_types() as $pt => $info ) {
+		if ( ! empty( $counts[ $pt ] ) ) {
+			$tabs[] = array( 'type' => $pt, 'label' => $info[0], 'count' => (int) $counts[ $pt ], 'kind' => psb_search_kind( $pt ) );
+		}
+	}
+	return $tabs;
 }
 
 /* -------------------------------------------------------------------------
@@ -691,7 +744,7 @@ function psb_search_rest( $req ) {
 				)
 			),
 			0,
-			min( 'all' === $type ? $per : 10, $budget )
+			min( 'all' === $type ? ( 'product' === psb_search_kind( $pt ) ? 4 : $per ) : 10, $budget )
 		);
 		$budget  -= count( $group_hits );
 		$total   += $count;
@@ -699,6 +752,7 @@ function psb_search_rest( $req ) {
 			'type'  => $pt,
 			'label' => $info[0],
 			'icon'  => $info[1],
+			'kind'  => psb_search_kind( $pt ),
 			'count' => $count,
 			'more'  => add_query_arg( array( 's' => rawurlencode( $q ), 'type' => $pt ), home_url( '/' ) ),
 			'items' => psb_search_items( $group_hits, $res['units'] ),
@@ -721,6 +775,9 @@ function psb_search_rest( $req ) {
 	$data = array(
 		'query'   => $q,
 		'norm'    => $norm,
+		'type'    => $type,
+		'tabs'    => psb_search_tabs( $res['counts'] ),
+		'all'     => array_sum( $res['counts'] ),
 		'mode'    => $res['mode'],
 		'total'   => $total,
 		'groups'  => $groups,

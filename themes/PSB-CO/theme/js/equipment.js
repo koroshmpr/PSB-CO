@@ -115,6 +115,98 @@
 		var c = $('[data-eq-shown]'); if (c) c.textContent = fa(shown) + ($$('[data-eq-row]').length ? ' مدل' : ' کالا');
 	}
 
+	/* ---------------------------------------------------------------- category filter panel (sheet on phones) */
+	var fs = $('[data-eq-fsheet]'), fq = '';
+	/** Search text: Arabic → Persian letters, no ZWNJ / diacritics, Latin digits, lower case, single spaces. */
+	function norm(s) {
+		return latin(String(s || '')).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u064b-\u065f]/g, '').toLowerCase().replace(/[^\w\u0600-\u06ff./+-]+/g, ' ').trim();
+	}
+	// Filtering: the list dims for a moment, updates, the remaining items rise in (staggered); if the visitor was
+	// below the top of the results, the page glides back to it (the list got shorter: no landing in the footer).
+	var ftoken = 0;
+	function listEl() { return $('[data-eq-cards]') || $('.eq-table tbody'); }
+	function anchorOf(list) { return list && (list.closest('.eq-models-main') || list.closest('.min-w-0') || list); }
+	function keepInView(list) {
+		var anchor = anchorOf(list);
+		if (!anchor) return;
+		var head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 72;
+		var top = anchor.getBoundingClientRect().top;
+		if (top < head) window.scrollTo({ top: top + window.scrollY - head - 16, behavior: reduce ? 'auto' : 'smooth' });
+	}
+	function filterCards() {
+		var groups = {}, ng = 0;
+		$$('[data-eq-fgroup]:checked').forEach(function (i) { var g = i.getAttribute('data-eq-fgroup'); (groups[g] = groups[g] || []).push(i.value); ng++; });
+		var stock = !!($('[data-eq-fstock]') && $('[data-eq-fstock]').checked);
+		var q = norm(fq), words = q ? q.split(' ') : [];
+		var unit = (fs && fs.getAttribute('data-unit')) || 'کالا';
+		var items = $$('[data-eq-cards] > li, [data-eq-row]'), next = [], shown = 0;
+		$$('[data-eq-fqx]').forEach(function (b) { b.hidden = !q; });
+		items.forEach(function (li) {
+			var hay = li._q || (li._q = norm(li.getAttribute('data-f-q') || li.textContent));
+			var ok = Object.keys(groups).every(function (g) { return groups[g].indexOf(li.getAttribute('data-f-' + g) || '') > -1; }) && (!stock || li.getAttribute('data-f-stock') === '1') && words.every(function (w) { return hay.indexOf(w) > -1; });
+			next.push(ok); if (ok) shown++;
+		});
+		var n = ng + (stock ? 1 : 0) + (q ? 1 : 0);
+		$$('[data-eq-fcount]').forEach(function (b) { b.hidden = !n; b.textContent = fa(n); });
+		$$('[data-eq-freset]').forEach(function (b) { b.hidden = !n; });
+		$$('[data-eq-fapply]').forEach(function (b) { b.textContent = 'نمایش ' + fa(shown) + ' ' + unit; });
+		$$('[data-eq-shown]').forEach(function (c) { c.textContent = fa(shown) + ' ' + unit; });
+		if (!items.some(function (li, i) { return li.hidden === next[i]; })) return;
+		var list = listEl(), my = ++ftoken;
+		var apply = function () {
+			if (my !== ftoken) return;
+			var k = 0;
+			items.forEach(function (li, i) {
+				li.hidden = !next[i];
+				li.classList.toggle('eq-enter', false);
+				if (next[i] && !reduce) { void li.offsetWidth; li.style.animationDelay = Math.min(k++ * 22, 220) + 'ms'; li.classList.toggle('eq-enter', true); }
+			});
+			var e = $('[data-eq-empty]'); if (e) e.hidden = shown > 0;
+			if (list) list.classList.toggle('eq-dim', false);
+			if (!(fs && fs.open && matchMedia('(width < 64rem)').matches)) keepInView(list); // phones: after the sheet closes
+		};
+		if (reduce || !list) { apply(); return; }
+		list.classList.toggle('eq-dim', true);
+		setTimeout(apply, 140);
+	}
+	function fClose() {
+		if (!fs || !fs.open) return;
+		var done = function () { fs.classList.toggle('is-closing', false); if (fs.open) fs.close(); keepInView(listEl()); };
+		if (reduce) { done(); return; }
+		fs.classList.add('is-closing'); setTimeout(done, 230);
+	}
+	if (fs) {
+		document.addEventListener('change', function (e) { if (e.target.closest('[data-eq-fsheet] input[type=checkbox]')) filterCards(); });
+		var qt = 0, bt = 0;
+		document.addEventListener('input', function (e) {
+			var t = e.target;
+			if (t.matches('[data-eq-fq]')) {
+				fq = t.value;
+				$$('[data-eq-fq]').forEach(function (o) { if (o !== t) o.value = t.value; }); // desktop side box ⇄ phone sheet
+				clearTimeout(qt); qt = setTimeout(filterCards, 250); // debounce
+			} else if (t.matches('[data-eq-fbq]')) { // search inside the brand box (debounced)
+				clearTimeout(bt);
+				bt = setTimeout(function () {
+					var bq = norm(t.value);
+					$$('[data-eq-fbrand]').forEach(function (i) { var l = i.closest('label'); l.hidden = !!bq && norm(i.value).indexOf(bq) < 0; });
+				}, 150);
+			}
+		});
+		document.addEventListener('keydown', function (e) {
+			if (e.key !== 'Enter' || !e.target.closest('[data-eq-fq]')) return;
+			e.preventDefault(); clearTimeout(qt); filterCards(); // Enter: apply now, no wait
+			if (fs.open) fClose();
+		});
+		fs.addEventListener('cancel', function (e) { e.preventDefault(); fClose(); });
+		fs.addEventListener('click', function (e) { if (e.target === fs) fClose(); });
+		document.addEventListener('click', function (e) {
+			if (e.target.closest('[data-eq-fopen]')) { fs.classList.remove('is-closing'); fs.showModal(); var h = $('#eq-filter-title', fs); if (h) h.focus({ preventScroll: true }); }
+			else if (e.target.closest('[data-eq-fclose]')) fClose();
+			else if (e.target.closest('[data-eq-fqx]')) { fq = ''; $$('[data-eq-fq]').forEach(function (o) { o.value = ''; }); filterCards(); var f = e.target.closest('label').querySelector('input'); if (f) f.focus(); }
+			else if (e.target.closest('[data-eq-freset]')) { fq = ''; $$('[data-eq-fq],[data-eq-fbq]').forEach(function (o) { o.value = ''; }); $$('[data-eq-fbrand]').forEach(function (i) { i.closest('label').hidden = false; }); $$('[data-eq-fsheet] input[type=checkbox]').forEach(function (i) { i.checked = false; }); filterCards(); }
+		});
+	}
+
 	/* ---------------------------------------------------------------- drawer */
 	var dlg = $('[data-eq-drawer]');
 	function open() {

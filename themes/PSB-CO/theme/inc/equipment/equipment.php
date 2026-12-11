@@ -157,7 +157,7 @@ function psb_eq_val( $v ) {
 /** Price text: «۱۲٬۵۰۰٬۰۰۰ تومان» or ''. */
 function psb_eq_price_text( $toman ) {
 	$toman = (int) $toman;
-	return $toman > 0 ? psb_fa_num( number_format( $toman, 0, '.', '٬' ) ) . ' تومان' : '';
+	return $toman > 0 ? psb_fa_num( number_format( $toman, 0, '.', '٬' ) ) . "\u{00A0}تومان" : ''; // NBSP: the digits are an LTR run, a plain space collapses visually.
 }
 
 /** Summary numbers of a product: rows, in-stock rows, priced rows, current range, min price. */

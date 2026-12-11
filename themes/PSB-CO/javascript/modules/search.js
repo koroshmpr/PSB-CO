@@ -17,6 +17,9 @@ const readRecent = () => {
 export default function psbSearch(cfg = {}) {
 	return {
 		query: '',
+		tab: 'all',
+		tabs: [],
+		allCount: 0,
 		groups: [],
 		flat: [],
 		active: -1,
@@ -86,30 +89,42 @@ export default function psbSearch(cfg = {}) {
 				if (this.ctrl) this.ctrl.abort();
 				this.groups = [];
 				this.flat = [];
+				this.tabs = [];
+				this.tab = 'all';
 				this.loading = false;
 				this.searched = false;
 				return;
 			}
-			this.timer = setTimeout(() => this.fetch(q), 150);
+			this.timer = setTimeout(() => this.fetch(q), 250); // debounce: one request per pause in typing
 		},
 
-		async fetch(q) {
-			const key = q.toLowerCase();
+		/** Switch result tab: «all» = grouped overview, a type = only that type (up to 10, then the results page). */
+		setTab(t) {
+			if (this.tab === t) return;
+			this.tab = t;
+			this.active = -1;
+			if (this.$refs.scroller) this.$refs.scroller.scrollTop = 0;
+			const q = this.query.trim();
+			if (q.length >= 2) this.fetch(q, t);
+		},
+
+		async fetch(q, type = 'all') {
+			const key = type + '|' + q.toLowerCase();
 			if (this.cache.has(key)) {
-				this.apply(this.cache.get(key));
+				this.apply(this.cache.get(key), type);
 				return;
 			}
 			if (this.ctrl) this.ctrl.abort();
 			this.ctrl = new AbortController();
 			this.loading = true;
 			try {
-				const url = `${cfg.endpoint}${cfg.endpoint.includes('?') ? '&' : '?'}q=${encodeURIComponent(q)}`;
+				const url = `${cfg.endpoint}${cfg.endpoint.includes('?') ? '&' : '?'}q=${encodeURIComponent(q)}${type !== 'all' ? `&type=${encodeURIComponent(type)}` : ''}`;
 				const res = await fetch(url, { signal: this.ctrl.signal, headers: { Accept: 'application/json' } });
 				if (!res.ok) throw new Error(String(res.status));
 				const data = await res.json();
 				if (this.cache.size > 40) this.cache.clear();
 				this.cache.set(key, data);
-				if (this.query.trim() === q) this.apply(data);
+				if (this.query.trim() === q) this.apply(data, type);
 			} catch (e) {
 				if (e.name !== 'AbortError') {
 					this.groups = [];
@@ -121,7 +136,19 @@ export default function psbSearch(cfg = {}) {
 			}
 		},
 
-		apply(data) {
+		apply(data, type = 'all') {
+			if (type === 'all') {
+				// The overview carries the tab list; keep the chosen tab while it still has results.
+				this.tabs = data.tabs || [];
+				this.allCount = data.all || data.total || 0;
+				if (this.tab !== 'all' && !this.tabs.some((t) => t.type === this.tab)) this.tab = 'all';
+				if (this.tab !== 'all') {
+					this.fetch(this.query.trim(), this.tab);
+					return;
+				}
+			} else if (type !== this.tab) {
+				return; // a late answer for a tab that is no longer selected
+			}
 			let idx = 0;
 			const flat = [];
 			const groups = (data.groups || []).map((g) => ({
@@ -134,7 +161,7 @@ export default function psbSearch(cfg = {}) {
 			}));
 			this.groups = groups;
 			this.flat = flat;
-			this.total = data.total || 0;
+			this.total = type === 'all' ? data.total || 0 : (this.tabs.find((t) => t.type === type) || {}).count || 0;
 			this.suggest = data.suggest || [];
 			this.searched = true;
 			this.active = -1;
@@ -203,7 +230,7 @@ export default function psbSearch(cfg = {}) {
 		},
 
 		resultsUrl() {
-			return `${cfg.results}?s=${encodeURIComponent(this.query.trim())}`;
+			return `${cfg.results}?s=${encodeURIComponent(this.query.trim())}${this.tab !== 'all' ? `&type=${encodeURIComponent(this.tab)}` : ''}`;
 		},
 
 		faNum(n) {
