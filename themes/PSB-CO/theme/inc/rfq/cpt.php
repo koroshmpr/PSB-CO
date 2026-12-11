@@ -125,6 +125,9 @@ function psb_rfq_edit_url( $post_id ) {
  * @return array label => value
  */
 function psb_rfq_item_spec_rows( $item ) {
+	if ( ! empty( $item['part'] ) && function_exists( 'psb_eq_part_rows' ) ) {
+		return psb_eq_part_rows( $item['part'] );
+	}
 	$types = psb_rfq_types();
 	$group = isset( $types[ $item['type'] ] ) ? $types[ $item['type'] ]['group'] : 'other';
 	$rows  = array();
@@ -158,11 +161,19 @@ function psb_rfq_field_display( $key, $value ) {
 	return isset( $opts[ $value ] ) ? $opts[ $value ] : (string) $value;
 }
 
+/** Heading of a line item: board type, or «<equipment title> — <model>» for an equipment inquiry row. */
+function psb_rfq_item_label( $item ) {
+	if ( ! empty( $item['part']['title'] ) ) {
+		return $item['part']['title'] . ' — ' . $item['part']['label'];
+	}
+	return psb_rfq_type_label( $item['type'] );
+}
+
 /** Short "MDB ×2، MCC ×1" summary of line items. */
 function psb_rfq_items_summary( $items ) {
 	$out = array();
 	foreach ( (array) $items as $item ) {
-		$out[] = psb_rfq_type_label( $item['type'] ) . ' ×' . (int) $item['qty'];
+		$out[] = psb_rfq_item_label( $item ) . ' ×' . (int) $item['qty'];
 	}
 	return implode( '، ', $out );
 }

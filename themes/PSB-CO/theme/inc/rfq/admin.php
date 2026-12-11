@@ -371,7 +371,7 @@ function psb_rfq_box_details( $post ) {
 		foreach ( psb_rfq_item_spec_rows( $item ) as $label => $value ) {
 			$rows[ $label ] = nl2br( $e( $value ) );
 		}
-		echo '<div class="psb-rfq-item"><h4>' . esc_html( psb_rfq_fa( $i + 1 ) . '. ' . psb_rfq_type_label( $item['type'] ) . ' — تعداد: ' . psb_rfq_fa( (int) $item['qty'] ) ) . '</h4>';
+		echo '<div class="psb-rfq-item"><h4>' . esc_html( psb_rfq_fa( $i + 1 ) . '. ' . psb_rfq_item_label( $item ) . ' — تعداد: ' . psb_rfq_fa( (int) $item['qty'] ) ) . '</h4>';
 		echo $rows ? psb_rfq_rows_html( $rows ) : '<em>مشخصات فنی وارد نشده است.</em>'; // phpcs:ignore
 		echo '</div>';
 	}
@@ -582,7 +582,7 @@ add_action(
 				foreach ( psb_rfq_item_spec_rows( $item ) as $l => $v ) {
 					$rows[] = $l . ': ' . $v;
 				}
-				$specs[] = ( $i + 1 ) . ') ' . psb_rfq_type_label( $item['type'] ) . ( $rows ? ' — ' . implode( ' | ', $rows ) : '' );
+				$specs[] = ( $i + 1 ) . ') ' . psb_rfq_item_label( $item ) . ( $rows ? ' — ' . implode( ' | ', $rows ) : '' );
 			}
 			$row = array(
 				$d['code'],

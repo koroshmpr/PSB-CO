@@ -10,6 +10,10 @@ $psb_id = (int) ( $args['post'] ?? get_the_ID() );
 if ( ! $psb_id ) {
 	return;
 }
+if ( function_exists( 'psb_eq_is' ) && psb_eq_is( $psb_id ) ) {
+	get_template_part( 'template-parts/equipment/card', null, $args );
+	return;
+}
 $psb_cat     = psb_product_primary_cat( $psb_id );
 $psb_excerpt = wp_strip_all_tags( get_post_field( 'post_excerpt', $psb_id ) );
 if ( '' === trim( $psb_excerpt ) ) {

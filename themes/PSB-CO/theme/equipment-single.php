@@ -1,0 +1,290 @@
+<?php
+/**
+ * Single equipment item («تجهیزات و قطعات برق»): stock item with a table of models, not a made-to-order panel.
+ * Hero (line illustration + real-photo thumbnails, brand, stock badge, facts) · «مدل‌ها و استعلام قیمت» table
+ * (filters, status, price when set, qty + «افزودن به لیست») · «تصاویر واقعی» · description · related items.
+ * The inquiry bar/drawer is printed in wp_footer (inc/equipment/frontend.php). Loaded via template_include.
+ *
+ * @package PSB-CO
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+get_header();
+
+while ( have_posts() ) :
+	the_post();
+	$psb_id     = get_the_ID();
+	$psb_title  = get_the_title();
+	$psb_kind   = psb_eq_kind( $psb_id );
+	$psb_rows   = psb_eq_rows( $psb_id );
+	$psb_cols   = psb_eq_columns( $psb_kind );
+	$psb_sum    = psb_eq_summary( $psb_id );
+	$psb_brand  = (string) get_post_meta( $psb_id, '_psb_eq_brand', true );
+	$psb_pcat   = psb_product_primary_cat( $psb_id );
+	$psb_phone  = psb_primary_phone();
+	$psb_short  = trim( wp_strip_all_tags( get_the_excerpt() ) );
+	$psb_priced = $psb_sum['priced'] > 0;
+	$psb_url    = get_permalink();
+
+	// Real warehouse photos (featured + gallery) → hero thumbnails + «تصاویر واقعی».
+	$psb_product = wc_get_product( $psb_id );
+	$psb_images  = array_values( array_unique( array_filter( array_map( 'intval', array_merge( array( get_post_thumbnail_id( $psb_id ) ), $psb_product ? $psb_product->get_gallery_image_ids() : array() ) ) ) ) );
+	$psb_images  = array_values( array_filter( $psb_images, 'wp_attachment_is_image' ) );
+	if ( $psb_images ) {
+		psb_lightbox();
+	}
+
+	// Filters (rotary: current + series; MCB: poles when more than one).
+	$psb_filters = array();
+	if ( 'rotary' === $psb_kind ) {
+		$psb_filters['current'] = array( 'جریان', array() );
+		$psb_filters['series']  = array( 'سری', array() );
+	} elseif ( 'mcb' === $psb_kind ) {
+		$psb_filters['poles'] = array( 'قطب', array() );
+	}
+	foreach ( $psb_rows as $psb_r ) {
+		foreach ( $psb_filters as $psb_k => $psb_f ) {
+			$psb_v = (string) ( $psb_r[ $psb_k ] ?? '' );
+			if ( '' !== $psb_v ) {
+				$psb_filters[ $psb_k ][1][ $psb_v ] = 'poles' === $psb_k ? psb_eq_poles( $psb_v ) : $psb_v;
+			}
+		}
+	}
+	foreach ( $psb_filters as $psb_k => $psb_f ) {
+		if ( count( $psb_f[1] ) < 2 ) {
+			unset( $psb_filters[ $psb_k ] );
+			continue;
+		}
+		uksort( $psb_filters[ $psb_k ][1], static function ( $a, $b ) {
+			return (float) $a <=> (float) $b ?: strcmp( $a, $b );
+		} );
+	}
+
+	$psb_facts = array();
+	if ( $psb_brand ) {
+		$psb_facts[] = array( 'seal', 'برند', psb_eq_val( psb_eq_brand_line( $psb_id ) ) );
+	}
+	$psb_facts[] = array( 'grid', 'مدل‌ها', esc_html( psb_fa_num( $psb_sum['rows'] ) . ' مدل، ' . psb_fa_num( $psb_sum['in'] ) . ' مدل موجود در انبار' ) );
+	if ( $psb_sum['amps'] ) {
+		$psb_facts[] = array( 'bolt', 'جریان نامی', esc_html( $psb_sum['amps'] ) );
+	}
+	if ( $psb_sum['ka'] && 'mcb' === $psb_kind ) {
+		$psb_facts[] = array( 'shield', 'قدرت قطع', psb_eq_val( $psb_sum['ka'] ) );
+	}
+	$psb_cond = (string) get_post_meta( $psb_id, '_psb_eq_condition', true );
+	$psb_deliv = (string) get_post_meta( $psb_id, '_psb_eq_delivery', true );
+	if ( '' !== $psb_cond ) {
+		$psb_facts[] = array( 'check', 'وضعیت کالا', esc_html( $psb_cond ) );
+	}
+	if ( '' !== $psb_deliv ) {
+		$psb_facts[] = array( 'clock', 'تحویل', esc_html( $psb_deliv ) );
+	}
+	?>
+
+	<section class="page-hero page-hero--light">
+		<div class="container">
+			<?php get_template_part( 'template-parts/global/breadcrumb' ); ?>
+			<div class="mt-5 grid items-start gap-8 lg:grid-cols-12 lg:gap-6">
+				<div class="min-w-0 lg:col-span-6 lg:pe-6">
+					<div class="flex flex-wrap items-center gap-2">
+						<?php if ( $psb_pcat ) : ?>
+							<span class="eyebrow"><?php echo esc_html( $psb_pcat->name ); ?></span>
+						<?php endif; ?>
+						<?php echo psb_eq_stock_badge( $psb_id ); // phpcs:ignore ?>
+					</div>
+					<h1 class="page-hero-title"><?php echo psb_lat( $psb_title ); // phpcs:ignore -- escaped in helper ?></h1>
+					<?php if ( $psb_short ) : ?>
+						<p class="page-hero-lead"><?php echo psb_lat( $psb_short ); // phpcs:ignore ?></p>
+					<?php endif; ?>
+					<dl class="product-facts mt-6">
+						<?php foreach ( $psb_facts as $psb_f ) : ?>
+							<div class="product-fact">
+								<dt><?php echo psb_icon( $psb_f[0], 'size-5 shrink-0 text-slate-500' ); // phpcs:ignore ?><span><?php echo esc_html( $psb_f[1] ); ?></span></dt>
+								<dd><?php echo $psb_f[2]; // phpcs:ignore -- escaped above ?></dd>
+							</div>
+						<?php endforeach; ?>
+					</dl>
+					<div class="mt-7 flex flex-wrap gap-3">
+						<a class="btn btn-primary btn-lg max-sm:w-full" href="#models">انتخاب مدل و استعلام قیمت <?php echo psb_icon( 'arrow', 'btn-arrow -rotate-90' ); // phpcs:ignore ?></a>
+						<?php if ( $psb_phone ) : ?>
+							<a class="btn btn-outline btn-lg max-sm:w-full" href="<?php echo esc_url( $psb_phone['href'] ); ?>"><?php echo psb_icon( 'phone' ); // phpcs:ignore ?><span dir="ltr"><?php echo esc_html( psb_fa_num( psb_format_phone( $psb_phone['number'] ) ) ); ?></span></a>
+						<?php endif; ?>
+					</div>
+				</div>
+
+				<div class="min-w-0 max-lg:order-first lg:col-span-6">
+					<div class="product-gallery-main flex items-center justify-center text-slate-300"><?php echo psb_placeholder_img( psb_placeholder_key( $psb_id ), array( 'class' => 'size-full', 'alt' => $psb_title, 'loading' => 'eager', 'fetchpriority' => 'high' ) ); // phpcs:ignore ?></div>
+					<?php if ( $psb_images ) : ?>
+						<div class="eq-thumbs" aria-label="تصاویر واقعی کالا">
+							<?php foreach ( array_slice( $psb_images, 0, 4 ) as $psb_n => $psb_iid ) : ?>
+								<button type="button" class="eq-thumb" data-lightbox="<?php echo esc_url( wp_get_attachment_image_url( $psb_iid, 'full' ) ); ?>" data-lightbox-title="<?php echo esc_attr( $psb_title ); ?>" data-lightbox-group="eq-photos">
+									<?php echo psb_image( $psb_iid, 'thumbnail', array( 'alt' => $psb_title . ' — عکس واقعی ' . psb_fa_num( $psb_n + 1 ), 'class' => 'size-full object-cover' ) ); // phpcs:ignore ?>
+								</button>
+							<?php endforeach; ?>
+							<span class="eq-thumbs-label"><?php echo psb_icon( 'eye', 'size-4' ); // phpcs:ignore ?>عکس واقعی کالا</span>
+						</div>
+					<?php endif; ?>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<div class="container py-section-sm lg:py-section">
+		<section id="models" class="scroll-mt-32" aria-labelledby="eq-models-title" data-eq-models>
+			<div class="eq-models-head">
+				<div>
+					<h2 id="eq-models-title" class="section-title">مدل‌ها و استعلام قیمت</h2>
+					<p class="mt-2 text-[0.9375rem] leading-7 text-slate-600"><?php echo esc_html( psb_eq_text( 'models_lead' ) ); ?></p>
+				</div>
+				<p class="eq-count" data-eq-shown><?php echo esc_html( psb_fa_num( count( $psb_rows ) ) ); ?> مدل</p>
+			</div>
+
+			<?php if ( $psb_filters ) : ?>
+				<div class="eq-filters" role="group" aria-label="فیلتر مدل‌ها">
+					<?php foreach ( $psb_filters as $psb_k => $psb_f ) : ?>
+						<div class="eq-filter" data-eq-filter="<?php echo esc_attr( $psb_k ); ?>">
+							<span class="eq-filter-label"><?php echo esc_html( $psb_f[0] ); ?></span>
+							<button type="button" class="eq-chip" aria-pressed="true" data-value="">همه</button>
+							<?php foreach ( $psb_f[1] as $psb_v => $psb_l ) : ?>
+								<button type="button" class="eq-chip" aria-pressed="false" data-value="<?php echo esc_attr( $psb_v ); ?>"><?php echo psb_eq_val( $psb_l ); // phpcs:ignore ?></button>
+							<?php endforeach; ?>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+
+			<div class="eq-table-wrap">
+				<table class="eq-table">
+					<caption class="sr-only">مدل‌های <?php echo esc_html( $psb_title ); ?></caption>
+					<thead>
+						<tr>
+							<?php foreach ( $psb_cols as $psb_label ) : ?>
+								<th scope="col"><?php echo esc_html( $psb_label ); ?></th>
+							<?php endforeach; ?>
+							<th scope="col">وضعیت</th>
+							<?php if ( $psb_priced ) : ?>
+								<th scope="col">قیمت</th>
+							<?php endif; ?>
+							<th scope="col" class="eq-th-act">تعداد</th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php
+						foreach ( $psb_rows as $psb_r ) :
+							$psb_label = psb_eq_row_label( $psb_kind, $psb_r );
+							$psb_off   = 'out' === $psb_r['status'];
+							$psb_data  = '';
+							foreach ( array_keys( $psb_filters ) as $psb_k ) {
+								$psb_data .= ' data-f-' . $psb_k . '="' . esc_attr( (string) ( $psb_r[ $psb_k ] ?? '' ) ) . '"';
+							}
+							?>
+							<tr class="eq-row<?php echo $psb_off ? ' is-out' : ''; ?>" data-eq-row data-pid="<?php echo esc_attr( $psb_id ); ?>" data-key="<?php echo esc_attr( $psb_r['key'] ); ?>" data-title="<?php echo esc_attr( $psb_title ); ?>" data-label="<?php echo esc_attr( $psb_label ); ?>" data-url="<?php echo esc_url( $psb_url ); ?>"<?php echo $psb_data; // phpcs:ignore ?>>
+								<?php
+								$psb_first = true;
+								foreach ( $psb_cols as $psb_c => $psb_cl ) :
+									$psb_val = psb_eq_cell( $psb_kind, $psb_r, $psb_c );
+									?>
+									<td data-th="<?php echo esc_attr( $psb_cl ); ?>"<?php echo $psb_first ? ' class="eq-td-main"' : ''; ?>>
+										<?php echo '' !== $psb_val ? psb_eq_val( $psb_val ) : '<span class="text-slate-400">—</span>'; // phpcs:ignore ?>
+										<?php if ( $psb_first && ! empty( $psb_r['note'] ) ) : ?>
+											<small class="eq-note"><?php echo psb_eq_val( $psb_r['note'] ); // phpcs:ignore ?></small>
+										<?php endif; ?>
+									</td>
+									<?php
+									$psb_first = false;
+								endforeach;
+								?>
+								<td data-th="وضعیت"><span class="eq-status eq-status--<?php echo esc_attr( $psb_r['status'] ); ?>"><i aria-hidden="true"></i><?php echo esc_html( psb_eq_statuses()[ $psb_r['status'] ] ); ?></span></td>
+								<?php if ( $psb_priced ) : ?>
+									<td data-th="قیمت" class="eq-td-price"><?php echo $psb_r['price'] ? esc_html( psb_eq_price_text( $psb_r['price'] ) ) : '<span class="text-slate-500">استعلام قیمت</span>'; // phpcs:ignore ?></td>
+								<?php endif; ?>
+								<td class="eq-td-act">
+									<?php if ( ! $psb_off ) : ?>
+										<div class="eq-act">
+											<div class="eq-qty" role="group" aria-label="تعداد">
+												<button type="button" class="eq-qty-btn" data-eq-step="1" aria-label="افزایش">+</button>
+												<input class="eq-qty-in" type="text" inputmode="numeric" dir="ltr" value="1" maxlength="5" aria-label="تعداد <?php echo esc_attr( $psb_label ); ?>">
+												<button type="button" class="eq-qty-btn" data-eq-step="-1" aria-label="کاهش">−</button>
+											</div>
+											<button type="button" class="btn btn-outline eq-add" data-eq-add aria-pressed="false"><span class="eq-add-off"><?php echo psb_icon( 'quote', 'size-4' ); // phpcs:ignore ?>افزودن به لیست</span><span class="eq-add-on"><?php echo psb_icon( 'check', 'size-4' ); // phpcs:ignore ?>در لیست</span></button>
+										</div>
+									<?php else : ?>
+										<span class="text-sm text-slate-500">فعلاً ارائه نمی‌شود</span>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+				<p class="eq-empty" data-eq-empty hidden>مدلی با این فیلتر پیدا نشد.</p>
+			</div>
+			<p class="eq-foot-note"><?php echo esc_html( psb_eq_text( $psb_priced ? 'note_priced' : 'note_quote' ) ); ?></p>
+		</section>
+
+		<div class="inner-grid mt-12">
+			<div class="inner-main">
+				<?php if ( $psb_images ) : ?>
+					<div id="photos" class="scroll-mt-32">
+						<?php get_template_part( 'template-parts/portfolio/gallery-rail', null, array( 'images' => $psb_images, 'title' => 'تصاویر واقعی', 'alt' => $psb_title, 'id' => 'eq-photos-title' ) ); ?>
+					</div>
+				<?php endif; ?>
+				<?php if ( '' !== trim( (string) get_post_field( 'post_content', $psb_id ) ) ) : ?>
+					<section id="about" class="mt-12 scroll-mt-32" aria-labelledby="eq-about-title">
+						<h2 id="eq-about-title" class="section-title mb-6">درباره این کالا</h2>
+						<div class="article-prose"><?php echo psb_lat_content( apply_filters( 'the_content', get_the_content() ) ); // phpcs:ignore -- filtered post content ?></div>
+					</section>
+				<?php endif; ?>
+			</div>
+			<aside class="inner-aside max-lg:hidden" aria-label="لیست استعلام">
+				<div class="panel eq-aside" data-eq-aside>
+					<p class="panel-title">لیست استعلام</p>
+					<p class="text-[0.9375rem] leading-8 text-slate-600" data-eq-aside-text>هنوز کالایی به لیست اضافه نشده است.</p>
+					<button type="button" class="btn btn-primary btn-block mt-5" data-eq-open>مشاهده لیست و ارسال</button>
+					<?php if ( $psb_phone ) : ?>
+						<a class="link-arrow mt-4" href="<?php echo esc_url( $psb_phone['href'] ); ?>">تماس با فروش: <span dir="ltr"><?php echo esc_html( psb_fa_num( psb_format_phone( $psb_phone['number'] ) ) ); ?></span></a>
+					<?php endif; ?>
+				</div>
+			</aside>
+		</div>
+	</div>
+
+	<?php
+	// Other items of the same equipment category.
+	$psb_others = $psb_pcat ? get_posts(
+		array(
+			'post_type'    => 'product',
+			'post_status'  => psb_catalogue_statuses(),
+			'numberposts'  => 4,
+			'post__not_in' => array( $psb_id ),
+			'orderby'      => 'rand',
+			'tax_query'    => array( array( 'taxonomy' => 'product_cat', 'terms' => $psb_pcat->term_id ) ), // phpcs:ignore
+		)
+	) : array();
+	if ( $psb_others ) :
+		?>
+		<section class="border-t border-line bg-white py-section-sm" aria-labelledby="eq-more-title">
+			<div class="container">
+				<?php
+				get_template_part(
+					'template-parts/global/section-head',
+					null,
+					array(
+						'id'    => 'eq-more-title',
+						'title' => 'سایر ' . $psb_pcat->name . '‌ها',
+						'link'  => array( 'url' => get_term_link( $psb_pcat ), 'label' => 'همه ' . $psb_pcat->name . '‌ها' ),
+					)
+				);
+				?>
+				<ul class="eq-grid" role="list">
+					<?php foreach ( $psb_others as $psb_p ) : ?>
+						<li><?php get_template_part( 'template-parts/equipment/card', null, array( 'post' => $psb_p->ID ) ); ?></li>
+					<?php endforeach; ?>
+				</ul>
+			</div>
+		</section>
+		<?php
+	endif;
+endwhile;
+
+get_footer();

@@ -513,6 +513,9 @@ function psb_catalogue_statuses() {
  */
 function psb_product_quote_url( $product_id ) {
 	$product_id = (int) $product_id;
+	if ( function_exists( 'psb_eq_is' ) && psb_eq_is( $product_id ) ) {
+		return get_permalink( $product_id ) . '#models'; // equipment: models table + inquiry list.
+	}
 	$url        = psb_quote_url( urldecode( (string) get_post_field( 'post_name', $product_id ) ) );
 	$type       = function_exists( 'psb_rfq_type_for_product' ) ? psb_rfq_type_for_product( $product_id ) : '';
 	return $type ? add_query_arg( 'type', rawurlencode( $type ), $url ) : $url;
@@ -603,6 +606,10 @@ function psb_cat_icon( $term ) {
 		'hospital'     => 'hospital',
 		'capacitor'    => 'capacitor',
 		'ats'          => 'ats',
+		'miniature'    => 'breaker',
+		'rotary'       => 'rotary',
+		'terminal'     => 'terminal',
+		'electrical-equipment' => 'bolt',
 	);
 	foreach ( $map as $needle => $icon ) {
 		if ( false !== strpos( $slug, $needle ) ) {

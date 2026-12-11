@@ -201,6 +201,23 @@ function psb_rfq_validate( $p ) {
 			}
 		}
 		$qty = isset( $it['qty'] ) ? (int) preg_replace( '/\D+/', '', psb_rfq_latin( $it['qty'] ) ) : 1;
+		// Equipment inquiry list: the row is resolved on the server (labels never come from the browser).
+		if ( 'quick' === $mode && isset( $it['part'] ) ) {
+			$part = function_exists( 'psb_eq_resolve_part' ) ? psb_eq_resolve_part( $it['part'] ) : null;
+			if ( ! $part ) {
+				continue;
+			}
+			if ( $qty < 1 || $qty > 99999 ) {
+				return $err( 'تعداد باید بین ۱ تا ۹۹۹۹۹ باشد.', 'items' );
+			}
+			$items[] = array(
+				'type'  => isset( $types['other'] ) ? 'other' : (string) key( $types ),
+				'qty'   => $qty,
+				'specs' => array(),
+				'part'  => $part,
+			);
+			continue;
+		}
 		if ( $qty < 1 || $qty > 9999 ) {
 			return $err( 'تعداد باید بین ۱ تا ۹۹۹۹ باشد.', "items.$i.qty" );
 		}
@@ -225,6 +242,9 @@ function psb_rfq_validate( $p ) {
 			'qty'   => $qty,
 			'specs' => $clean,
 		);
+	}
+	if ( ! $items && 'quick' === $mode && ! empty( $p['items'] ) && is_array( $p['items'] ) && isset( $p['items'][0]['part'] ) ) {
+		return $err( 'اقلام لیست استعلام در دسترس نیست؛ صفحه را دوباره باز کنید.', 'items' );
 	}
 	if ( ! $items ) {
 		if ( 'quick' === $mode ) {

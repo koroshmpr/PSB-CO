@@ -521,16 +521,20 @@
 			if (val('contact.name').length < 2) err('contact.name', 'نام خود را وارد کنید.');
 			if (!mobile(val('contact.mobile'))) err('contact.mobile', 'شماره موبایل معتبر نیست (مثال: ۰۹۱۲۱۲۳۴۵۶۷).');
 			if (sess && sess.challenge && !val('answer')) err('challenge', 'به سؤال امنیتی پاسخ دهید.');
+			// Equipment inquiry list (data-parts): items come from js/equipment.js, one per model.
+			var parts = root.dataset.parts ? (window.psbEqList ? window.psbEqList.items() : []) : null;
+			if (parts && !parts.length) err('submit', 'لیست استعلام خالی است؛ ابتدا مدل‌ها را به لیست اضافه کنید.');
 			if (first) { focusFirst(first); return; }
 			var btn = $(form, '[data-act="submit"]');
 			busy(btn, true);
 			send({
-				mode: 'quick', items: [{ type: val('quick.type') || 'other', qty: 1 }],
+				mode: 'quick', items: parts ? parts.map(function (x) { return { type: 'other', qty: x.qty, part: { pid: x.pid, key: x.key } }; }) : [{ type: val('quick.type') || 'other', qty: 1 }],
 				contact: { name: val('contact.name'), mobile: mobile(val('contact.mobile')), company: val('contact.company') },
 				project: { description: val('project.description') }, answer: latin(val('answer')),
 				website: val('website'), source: source(root.dataset.product)
 			}).then(function (j) {
 				busy(btn, false); form.hidden = true; success(root, j);
+				if (parts && window.psbEqList) window.psbEqList.clear(true);
 			}, function (j) {
 				busy(btn, false);
 				focusFirst(fieldErr(root, j.field && $(root, '[data-f="' + j.field + '"]') ? j.field : 'submit', j.message || NET));

@@ -462,9 +462,11 @@ function psb_nav_product_categories() {
 	if ( is_wp_error( $all ) || ! $all ) {
 		return $cats;
 	}
-	$root = 0;
+	$root    = 0;
+	$eq_root = function_exists( 'psb_eq_root_term' ) ? psb_eq_root_term() : null;
+	$eq_id   = $eq_root ? (int) $eq_root->term_id : -1;
 	foreach ( $all as $t ) {
-		if ( $t->parent ) {
+		if ( $t->parent && (int) $t->parent !== $eq_id && (int) $t->term_id !== $eq_id ) { // switchboard root, never the equipment branch.
 			$root = (int) $t->parent;
 			break;
 		}
@@ -472,7 +474,7 @@ function psb_nav_product_categories() {
 	$statuses = function_exists( 'psb_catalogue_statuses' ) ? psb_catalogue_statuses() : array( 'publish' );
 	$icons    = array( 'medium' => 'mv-cell', 'compact' => 'rmu', 'rmu' => 'rmu', 'meter' => 'meter', 'control' => 'plc', 'hospital' => 'hospital', 'low' => 'cabinet' );
 	foreach ( $all as $t ) {
-		if ( $root ? (int) $t->parent !== $root : (int) $t->parent !== 0 ) {
+		if ( $root ? (int) $t->parent !== $root : ( (int) $t->parent !== 0 || (int) $t->term_id === $eq_id ) ) {
 			continue;
 		}
 		$count = function_exists( 'psb_cat_count' ) ? psb_cat_count( $t ) : (int) $t->count;
@@ -511,6 +513,31 @@ function psb_nav_product_categories() {
 			return $b['count'] <=> $a['count'];
 		}
 	);
+	// «تجهیزات و قطعات برق» (stock items, inc/equipment/): one entry after the switchboard categories.
+	if ( $eq_root && (int) $eq_root->term_id !== $root ) {
+		$count = function_exists( 'psb_cat_count' ) ? psb_cat_count( $eq_root ) : (int) $eq_root->count;
+		$link  = get_term_link( $eq_root );
+		if ( $count > 0 && ! is_wp_error( $link ) ) {
+			$cats[] = array(
+				'term'     => $eq_root,
+				'name'     => $eq_root->name,
+				'url'      => $link,
+				'icon'     => 'breaker',
+				'count'    => $count,
+				'products' => get_posts(
+					array(
+						'post_type'      => 'product',
+						'post_status'    => $statuses,
+						'posts_per_page' => 6,
+						'no_found_rows'  => true,
+						'orderby'        => 'title',
+						'order'          => 'ASC',
+						'tax_query'      => array( array( 'taxonomy' => 'product_cat', 'terms' => $eq_root->term_id ) ), // phpcs:ignore
+					)
+				),
+			);
+		}
+	}
 	return $cats;
 }
 

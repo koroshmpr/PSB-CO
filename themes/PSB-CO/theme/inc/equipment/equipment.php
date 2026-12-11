@@ -1,0 +1,262 @@
+<?php
+/**
+ * «تجهیزات و قطعات برق» — stock items (MCBs, rotary switches, terminals) as WooCommerce products with a
+ * per-product table of models (rows). Each row: specs + status (in = موجود در انبار، order = تأمین با استعلام)
+ * + price (toman, 0 = on request). Visitors collect rows in an «لیست استعلام» and send it through the RFQ
+ * system (quick mode, one item per row with a server-resolved `part`).
+ *
+ * All product data lives in the database (post meta _psb_eq_*), edited in the product's box «تجهیزات: مشخصات و مدل‌ها»
+ * and in «محصولات ← تجهیزات و قطعات» (prices, section texts, one-time package import). Nothing per product is in code.
+ * Doc: themes/PSB-CO/EQUIPMENT.md
+ *
+ * @package PSB-CO
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+define( 'PSB_EQ_VERSION', '1.0.0' );
+define( 'PSB_EQ_ROOT', 'electrical-equipment' );
+
+require __DIR__ . '/admin.php';
+require __DIR__ . '/frontend.php';
+
+/** Table types (kind => label). The columns of each are in psb_eq_columns(). */
+function psb_eq_kinds() {
+	return array(
+		'mcb'      => 'کلید مینیاتوری',
+		'rotary'   => 'کلید گردان',
+		'terminal' => 'ترمینال',
+		'generic'  => 'عمومی (مدل، شرح، مشخصات)',
+	);
+}
+
+/** Column definitions per kind: key => label. */
+function psb_eq_columns( $kind ) {
+	$cols = array(
+		'mcb'      => array(
+			'code'    => 'مدل / کد',
+			'poles'   => 'قطب',
+			'current' => 'جریان نامی',
+			'curve'   => 'منحنی',
+			'ka'      => 'قدرت قطع',
+			'volt'    => 'ولتاژ',
+		),
+		'rotary'   => array(
+			'desc'    => 'نوع',
+			'current' => 'جریان',
+			'code'    => 'کد تیپ',
+			'series'  => 'سری',
+		),
+		'terminal' => array(
+			'size' => 'سایز',
+			'code' => 'کد',
+		),
+		'generic'  => array(
+			'code' => 'مدل / کد',
+			'desc' => 'شرح',
+			'spec' => 'مشخصات',
+		),
+	);
+	return isset( $cols[ $kind ] ) ? $cols[ $kind ] : $cols['generic'];
+}
+
+/** Statuses. */
+function psb_eq_statuses() {
+	return array(
+		'in'    => 'موجود در انبار',
+		'order' => 'تأمین با استعلام',
+		'out'   => 'ناموجود',
+	);
+}
+
+/** Is this product an equipment item? */
+function psb_eq_is( $post = null ) {
+	$post = get_post( $post );
+	return $post && 'product' === $post->post_type && '' !== (string) get_post_meta( $post->ID, '_psb_eq_kind', true );
+}
+
+function psb_eq_kind( $id ) {
+	return (string) get_post_meta( $id, '_psb_eq_kind', true );
+}
+
+/** Rows of a product (normalised). */
+function psb_eq_rows( $id ) {
+	$rows = get_post_meta( $id, '_psb_eq_rows', true );
+	$out  = array();
+	foreach ( is_array( $rows ) ? $rows : array() as $r ) {
+		if ( empty( $r['key'] ) ) {
+			continue;
+		}
+		$r['status'] = isset( $r['status'], psb_eq_statuses()[ $r['status'] ] ) ? $r['status'] : 'order';
+		$r['price']  = isset( $r['price'] ) ? max( 0, (int) $r['price'] ) : 0;
+		$out[]       = $r;
+	}
+	return $out;
+}
+
+/** One row by key. */
+function psb_eq_row( $id, $key ) {
+	foreach ( psb_eq_rows( $id ) as $r ) {
+		if ( $r['key'] === $key ) {
+			return $r;
+		}
+	}
+	return null;
+}
+
+/** Poles label. */
+function psb_eq_poles( $n ) {
+	$map = array( 1 => 'تک‌پل', 2 => 'دوپل', 3 => 'سه‌پل', 4 => 'چهارپل (3+N)' );
+	return isset( $map[ (int) $n ] ) ? $map[ (int) $n ] : (string) $n;
+}
+
+/** Plain-text value of one cell. */
+function psb_eq_cell( $kind, $row, $col ) {
+	$v = isset( $row[ $col ] ) ? (string) $row[ $col ] : '';
+	if ( 'poles' === $col && '' !== $v ) {
+		return psb_eq_poles( $v );
+	}
+	return $v;
+}
+
+/** Short label of a row, e.g. «سه‌پل · 20A · منحنی L · 6kA» / «سه‌فاز یکطرفه · 25A · TNA 16/3». */
+function psb_eq_row_label( $kind, $row ) {
+	$p = array();
+	if ( 'mcb' === $kind ) {
+		$p[] = psb_eq_poles( $row['poles'] ?? '' );
+		$p[] = $row['current'] ?? '';
+		if ( ! empty( $row['curve'] ) ) {
+			$p[] = 'منحنی ' . $row['curve'];
+		}
+		$p[] = $row['ka'] ?? '';
+		$p[] = $row['code'] ?? '';
+	} elseif ( 'rotary' === $kind ) {
+		$p[] = $row['desc'] ?? '';
+		$p[] = $row['current'] ?? '';
+		$p[] = ! empty( $row['code'] ) ? $row['code'] : ( $row['series'] ?? '' );
+	} elseif ( 'terminal' === $kind ) {
+		$p[] = $row['size'] ?? '';
+		$p[] = $row['code'] ?? '';
+	} else {
+		$p[] = $row['code'] ?? '';
+		$p[] = $row['desc'] ?? '';
+		$p[] = $row['spec'] ?? '';
+	}
+	return implode( '، ', array_filter( array_map( 'trim', $p ), 'strlen' ) );
+}
+
+/** HTML of a value: Latin-only values (codes, 6kA, 240/415V) as one LTR run in the Latin face; others via psb_lat(). */
+function psb_eq_val( $v ) {
+	$v = html_entity_decode( (string) $v, ENT_QUOTES, 'UTF-8' );
+	if ( '' !== $v && ! preg_match( '/[\x{0600}-\x{06FF}]/u', $v ) ) {
+		return '<bdi class="lat" dir="ltr">' . esc_html( $v ) . '</bdi>';
+	}
+	return psb_lat( $v );
+}
+
+/** Price text: «۱۲٬۵۰۰٬۰۰۰ تومان» or ''. */
+function psb_eq_price_text( $toman ) {
+	$toman = (int) $toman;
+	return $toman > 0 ? psb_fa_num( number_format( $toman, 0, '.', '٬' ) ) . ' تومان' : '';
+}
+
+/** Summary numbers of a product: rows, in-stock rows, priced rows, current range, min price. */
+function psb_eq_summary( $id ) {
+	$rows = psb_eq_rows( $id );
+	$amps = array();
+	$ka   = array();
+	$s    = array( 'rows' => count( $rows ), 'in' => 0, 'priced' => 0, 'min' => 0, 'amps' => '', 'ka' => '' );
+	foreach ( $rows as $r ) {
+		if ( 'in' === $r['status'] ) {
+			++$s['in'];
+		}
+		if ( $r['price'] > 0 ) {
+			++$s['priced'];
+			$s['min'] = $s['min'] ? min( $s['min'], $r['price'] ) : $r['price'];
+		}
+		if ( ! empty( $r['current'] ) && preg_match( '/(\d+(?:\.\d+)?)/', $r['current'], $m ) ) {
+			$amps[] = (float) $m[1];
+		}
+		if ( ! empty( $r['ka'] ) && preg_match( '/^(\d+)kA$/', $r['ka'], $m ) ) {
+			$ka[] = (int) $m[1];
+		}
+	}
+	if ( $amps ) {
+		$lo        = min( $amps );
+		$hi        = max( $amps );
+		$s['amps'] = psb_fa_num( $lo === $hi ? $lo . ' آمپر' : $lo . ' تا ' . $hi . ' آمپر' );
+	}
+	if ( $ka ) {
+		$ka      = array_unique( $ka );
+		sort( $ka );
+		$s['ka'] = implode( ' / ', $ka ) . 'kA';
+	}
+	return $s;
+}
+
+/** Root term + child terms (by kind). */
+function psb_eq_root_term() {
+	$t = get_term_by( 'slug', PSB_EQ_ROOT, 'product_cat' );
+	return $t && ! is_wp_error( $t ) ? $t : null;
+}
+
+/** Is a product_cat term the root or one of its children? */
+function psb_eq_is_term( $term ) {
+	$root = psb_eq_root_term();
+	if ( ! $root || ! $term || empty( $term->term_id ) ) {
+		return false;
+	}
+	return (int) $term->term_id === (int) $root->term_id || term_is_ancestor_of( $root, $term, 'product_cat' );
+}
+
+// Register the eq_* illustrations (theme/images/placeholders/eq_*.svg|webp) with inc/placeholders.php.
+add_filter(
+	'psb_placeholder_keys',
+	static function ( $keys ) {
+		return $keys + psb_eq_illustrations();
+	}
+);
+
+/**
+ * Resolve a part sent by the browser ({pid, key}) to authoritative data, or null.
+ * Used by the RFQ validator: labels never come from the client.
+ */
+function psb_eq_resolve_part( $part ) {
+	if ( ! is_array( $part ) ) {
+		return null;
+	}
+	$pid = isset( $part['pid'] ) ? absint( $part['pid'] ) : 0;
+	$key = isset( $part['key'] ) ? sanitize_key( (string) $part['key'] ) : '';
+	if ( ! $pid || '' === $key || ! psb_eq_is( $pid ) || 'publish' !== get_post_status( $pid ) ) {
+		return null;
+	}
+	$row = psb_eq_row( $pid, $key );
+	if ( ! $row ) {
+		return null;
+	}
+	$kind = psb_eq_kind( $pid );
+	return array(
+		'pid'    => $pid,
+		'key'    => $key,
+		'title'  => html_entity_decode( get_the_title( $pid ), ENT_QUOTES, 'UTF-8' ),
+		'label'  => psb_eq_row_label( $kind, $row ),
+		'code'   => (string) ( $row['code'] ?? '' ),
+		'status' => psb_eq_statuses()[ $row['status'] ],
+		'price'  => (int) $row['price'],
+		'url'    => get_permalink( $pid ),
+	);
+}
+
+/** RFQ spec rows for an item that carries a part. */
+function psb_eq_part_rows( $part ) {
+	$rows = array(); // title + model are already in the item heading (psb_rfq_item_label()).
+	if ( '' !== $part['code'] ) {
+		$rows['کد'] = $part['code'];
+	}
+	$rows['وضعیت در سایت'] = $part['status'];
+	if ( $part['price'] > 0 ) {
+		$rows['قیمت درج‌شده'] = number_format( $part['price'] ) . ' تومان';
+	}
+	$rows['صفحه'] = urldecode( $part['url'] );
+	return $rows;
+}

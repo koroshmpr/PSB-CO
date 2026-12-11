@@ -110,7 +110,7 @@ function psb_rfq_message_lines( $post_id, $d ) {
 	$lines[] = '';
 	$lines[] = psb_rfq_b( 'اقلام درخواست' );
 	foreach ( $d['items'] as $i => $item ) {
-		$lines[] = psb_rfq_fa( $i + 1 ) . '. ' . psb_rfq_b( $m( psb_rfq_type_label( $item['type'] ) ) ) . ' — تعداد: ' . (int) $item['qty'];
+		$lines[] = psb_rfq_fa( $i + 1 ) . '. ' . psb_rfq_b( $m( psb_rfq_item_label( $item ) ) ) . ' — تعداد: ' . (int) $item['qty'];
 		$rows    = psb_rfq_item_spec_rows( $item );
 		$note    = '';
 		$specs   = array();
@@ -506,7 +506,8 @@ function psb_rfq_webhook_payload( $post_id, $d, $lines ) {
 	foreach ( $d['items'] as $item ) {
 		$items[] = array(
 			'type'       => $item['type'],
-			'type_label' => psb_rfq_type_label( $item['type'] ),
+			'type_label' => psb_rfq_item_label( $item ),
+			'part'       => $item['part'] ?? null,
 			'qty'        => (int) $item['qty'],
 			'specs'      => $item['specs'],
 			'specs_text' => psb_rfq_item_spec_rows( $item ),
@@ -713,7 +714,8 @@ function psb_rfq_sms_reserve( $mobile ) {
 
 /** Send one channel for a request (or test data with $post_id = 0). $force = manual resend by staff. */
 function psb_rfq_send_channel( $ch, $post_id, $d, $sms_to = '', $force = false ) {
-	$cfg   = psb_rfq_channels();
+	// Destinations may depend on the request (e.g. equipment inquiry lists → their own chats, inc/equipment/).
+	$cfg   = apply_filters( 'psb_rfq_channel_cfg', psb_rfq_channels(), $d, $post_id );
 	$lines = psb_rfq_message_lines( $post_id, $d );
 	try {
 		switch ( $ch ) {

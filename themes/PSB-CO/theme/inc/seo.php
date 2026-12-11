@@ -358,6 +358,44 @@ add_filter(
 				}
 			}
 
+			// Equipment items (inc/equipment/): third-party brands, not made by PSB. Product + real Offer only
+			// when at least one model has a price; otherwise no Product node (no invalid snippet, no fake data).
+			if ( in_array( 'Product', $types, true ) && is_singular( 'product' ) && function_exists( 'psb_eq_is' ) && psb_eq_is( get_queried_object_id() ) ) {
+				$post_id = get_queried_object_id();
+				$sum     = psb_eq_summary( $post_id );
+				if ( ! $sum['min'] ) {
+					unset( $data[ $key ] );
+					continue;
+				}
+				$brand = (string) get_post_meta( $post_id, '_psb_eq_brand', true );
+				$max   = 0;
+				foreach ( psb_eq_rows( $post_id ) as $r ) {
+					$max = max( $max, (int) $r['price'] );
+				}
+				$data[ $key ] = array_filter(
+					array(
+						'@type'       => 'Product',
+						'@id'         => get_permalink( $post_id ) . '#product',
+						'name'        => wp_strip_all_tags( get_the_title( $post_id ) ),
+						'description' => psb_seo_description( $post_id ),
+						'url'         => get_permalink( $post_id ),
+						'image'       => $data[ $key ]['image'] ?? null,
+						'brand'       => '' !== $brand ? array( '@type' => 'Brand', 'name' => $brand ) : null,
+						'itemCondition' => 'https://schema.org/NewCondition',
+						'offers'      => array(
+							'@type'         => 'AggregateOffer',
+							'priceCurrency' => 'IRR',
+							'lowPrice'      => $sum['min'] * 10, // toman → rial (ISO 4217).
+							'highPrice'     => $max * 10,
+							'offerCount'    => $sum['priced'],
+							'availability'  => $sum['in'] ? 'https://schema.org/InStock' : 'https://schema.org/BackOrder',
+							'seller'        => array( '@id' => $org_id ),
+						),
+					)
+				);
+				continue;
+			}
+
 			// Catalogue products.
 			if ( in_array( 'Product', $types, true ) && is_singular( 'product' ) ) {
 				$post_id                       = get_queried_object_id();

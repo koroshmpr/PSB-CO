@@ -12,6 +12,7 @@ Reply to the owner in **Persian**. Code, paths and identifiers stay in English.
   - `PWA-PANEL.md`: the PWA and the `/panel/` owner panel.
   - `PERFORMANCE.md`: the Perfmatters replacement, the login guard and the DB cleanup.
   - `CAREERS.md`: «همکاری با ما» (job ads, positions, applications, notifications, editable footer menus).
+  - `EQUIPMENT.md`: «تجهیزات و قطعات برق» (stock items with model tables, inquiry list, import package, routing).
   - `CHANNELS.md`: new articles → Bale/Telegram channels (bot, channels, posting window, gradual queue) and the own visit statistics.
 - Local working tools, notes and data are in `.dev/` (gitignored; see `.dev/README.md`).
 - **Never read** built or vendor files: `theme/style.css`, `theme/js/*.min.js`, `node_modules/`, `plugins/`, `uploads/`. Search with `grep -rn` inside `themes/PSB-CO/{theme,tailwind,javascript}` instead.
@@ -44,6 +45,7 @@ wp-content/                 ← git repo root (github koroshmpr/PSB-CO, branch m
 | `rfq/` | Quote wizard (`page-request-quote.php`), CPT `psb_rfq`, REST `psb/v1/rfq*`, Bale/Telegram/WhatsApp/email/SMS, tracking code `PSB-<jalali year>-NNNN` |
 | `careers/` | «همکاری با ما»: CPT `psb_job` (archive `/careers/`), positions taxonomy `psb_job_position`, private `psb_job_app`, REST `psb/v1/careers/apply`, e-mail/Bale/Telegram via the RFQ bots |
 | `channel-broadcast/` | Published articles → Bale/Telegram channels (photo + 2–3 paragraphs + link buttons), RFQ bot or own bot (`psb_bc_bots`), window 9–18, spacing, gradual queue of old posts (off by default); dashboard «نوشته‌ها ← انتشار در کانال‌ها» + `/panel/channels/` |
+| `equipment/` | «تجهیزات و قطعات برق»: stock items (MCB, rotary switch, terminal) as Woo products with `_psb_eq_*` meta and a model table; own templates (`equipment-single.php`, `equipment-archive.php`), shop band, «لیست استعلام» drawer → RFQ `part` items, routing `psb_eq_route`; all data edited in the dashboard |
 | `site-stats/` | Own cookie-free visit counter (beacon → `psb-stats/v1/hit`, tables `psb_stats`, `psb_stats_seen`); dashboard widget + «آمار بازدید» + `/panel/stats/` |
 | `crawl-hygiene.php` | robots.txt disallows `/wp-json/`, cart/checkout/account, `/*logout`; REST `X-Robots-Tag: noindex`; no Rank Math SearchAction; `/llms` → `/llms.txt` |
 | `pwa/` | `/manifest.webmanifest`, `/sw.js`, `/pwa-offline/` |

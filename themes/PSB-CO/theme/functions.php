@@ -342,6 +342,7 @@ foreach ( array(
 	'/inc/ai-visibility/ai-visibility.php',    // llms.txt, robots AI rules, dashboard.
 	'/inc/admin-ui.php',                       // Shared dashboard UI kit for the theme's settings screens.
 	'/inc/rfq/rfq.php',                        // Quote requests + bot notifications.
+	'/inc/equipment/equipment.php',            // «تجهیزات و قطعات برق»: stock items, model tables, inquiry list (needs rfq).
 	'/inc/careers/careers.php',                // «همکاری با ما»: job ads, positions, applications (needs rfq).
 	'/inc/channel-broadcast/channel-broadcast.php', // New articles → Bale/Telegram channels with link buttons (needs rfq).
 	'/inc/pwa/pwa.php',                        // Manifest, service worker, install prompt.

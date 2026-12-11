@@ -363,6 +363,10 @@ function psb_icon_paths() {
 		'capacitor' => '<path d="M3 12h7M14 12h7M10 6v12M14 6v12"/>',
 		'ats'       => '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
 		'busbar'    => '<path d="M3 7h18M3 12h18M3 17h18"/><path d="M7 7v10M17 7v10"/>',
+		// Equipment / parts (stock items)
+		'breaker'   => '<rect x="7" y="3" width="10" height="18" rx="1"/><path d="M7 8h10M7 16h10"/><rect x="10" y="10" width="4" height="4" rx=".5"/><path d="M12 3v2M12 19v2"/>',
+		'rotary'    => '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5V9M5.5 6.5l1 1M18.5 6.5l-1 1"/>',
+		'terminal'  => '<rect x="8" y="3" width="8" height="18" rx="1"/><circle cx="12" cy="7.5" r="1.6"/><circle cx="12" cy="16.5" r="1.6"/><path d="M4 12h16"/>',
 	);
 }
 

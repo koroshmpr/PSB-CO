@@ -8,6 +8,7 @@
  * - text     short lead
  * - tag      heading tag (h2|h3, default h2)
  * - class    extra classes
+ * - parts    true = equipment inquiry list mode (js/equipment.js supplies the items; no board-type select / full-form link)
  *
  * Usage: get_template_part( 'template-parts/rfq/quick-form', null, array( 'product' => get_the_ID() ) ) or [psb_rfq_quick product="slug"].
  *
@@ -31,9 +32,14 @@ $psb_uid   = 'rfqq' . wp_rand( 1000, 9999 );
 $psb_tag   = in_array( isset( $args['tag'] ) ? $args['tag'] : 'h2', array( 'h2', 'h3' ), true ) ? ( isset( $args['tag'] ) ? $args['tag'] : 'h2' ) : 'h2';
 $psb_title = isset( $args['title'] ) && '' !== $args['title'] ? $args['title'] : 'استعلام سریع قیمت';
 $psb_text  = isset( $args['text'] ) && '' !== $args['text'] ? $args['text'] : 'نام و شماره موبایل خود را وارد کنید؛ کارشناس فروش برای تکمیل مشخصات با شما تماس می‌گیرد.';
+$psb_parts = ! empty( $args['parts'] );
+if ( $psb_parts ) {
+	$psb_post = null;
+	$psb_ptitle = '';
+}
 $psb_full  = function_exists( 'psb_quote_url' ) ? psb_quote_url( $psb_post ? rawurldecode( $psb_post->post_name ) : '' ) : home_url( '/request-quote/' );
 ?>
-<div class="rfq rfq-quick <?php echo esc_attr( isset( $args['class'] ) ? $args['class'] : '' ); ?>" id="<?php echo esc_attr( $psb_uid ); ?>" data-rfq="quick" data-product="<?php echo esc_attr( $psb_ptitle ); ?>">
+<div class="rfq rfq-quick <?php echo esc_attr( isset( $args['class'] ) ? $args['class'] : '' ); ?>" id="<?php echo esc_attr( $psb_uid ); ?>" data-rfq="quick" data-product="<?php echo esc_attr( $psb_ptitle ); ?>"<?php echo $psb_parts ? ' data-parts="1"' : ''; ?>>
 	<form class="rfq-form" novalidate <?php echo empty( $args['hide_title'] ) ? 'aria-labelledby="' . esc_attr( $psb_uid ) . '-h"' : 'aria-label="' . esc_attr( $psb_title ) . '"'; ?>>
 		<?php if ( empty( $args['hide_title'] ) ) : ?>
 			<<?php echo esc_html( $psb_tag ); ?> class="rfq-quick-title" id="<?php echo esc_attr( $psb_uid ); ?>-h"><?php echo esc_html( $psb_title ); ?></<?php echo esc_html( $psb_tag ); ?>>
@@ -51,7 +57,8 @@ $psb_full  = function_exists( 'psb_quote_url' ) ? psb_quote_url( $psb_post ? raw
 				<input class="rfq-input rfq-ltr" type="tel" inputmode="tel" dir="ltr" id="<?php echo esc_attr( $psb_uid ); ?>-mobile" name="contact.mobile" autocomplete="tel" maxlength="20" placeholder="۰۹۱۲ ۱۲۳ ۴۵۶۷" aria-required="true" aria-describedby="<?php echo esc_attr( $psb_uid ); ?>-mobile-err">
 				<p class="rfq-err" id="<?php echo esc_attr( $psb_uid ); ?>-mobile-err" aria-live="polite"></p>
 			</div>
-			<div class="rfq-field" data-f="items">
+			<?php if ( ! $psb_parts ) : ?>
+				<div class="rfq-field" data-f="items">
 				<label class="rfq-label" for="<?php echo esc_attr( $psb_uid ); ?>-type">نوع تابلو</label>
 				<select class="rfq-input" id="<?php echo esc_attr( $psb_uid ); ?>-type" name="quick.type">
 					<?php foreach ( psb_rfq_types() as $psb_k => $psb_t ) : ?>
@@ -59,13 +66,14 @@ $psb_full  = function_exists( 'psb_quote_url' ) ? psb_quote_url( $psb_post ? raw
 					<?php endforeach; ?>
 				</select>
 			</div>
+			<?php endif; ?>
 			<div class="rfq-field" data-f="contact.company">
 				<label class="rfq-label" for="<?php echo esc_attr( $psb_uid ); ?>-company">شرکت / سازمان <span class="rfq-opt">(اختیاری)</span></label>
 				<input class="rfq-input" id="<?php echo esc_attr( $psb_uid ); ?>-company" name="contact.company" autocomplete="organization" maxlength="120">
 			</div>
 			<div class="rfq-field rfq-field--wide" data-f="project.description">
 				<label class="rfq-label" for="<?php echo esc_attr( $psb_uid ); ?>-note">توضیح کوتاه <span class="rfq-opt">(اختیاری)</span></label>
-				<textarea class="rfq-input" rows="3" id="<?php echo esc_attr( $psb_uid ); ?>-note" name="project.description" maxlength="3000" placeholder="مثلاً: تابلو MDB ۱۶۰۰ آمپر برای یک ساختمان اداری، تحویل دو ماه دیگر"></textarea>
+				<textarea class="rfq-input" rows="3" id="<?php echo esc_attr( $psb_uid ); ?>-note" name="project.description" maxlength="3000" placeholder="<?php echo esc_attr( $psb_parts ? 'مثلاً: زمان نیاز، شهر تحویل یا مدل جایگزین قابل قبول' : 'مثلاً: تابلو MDB ۱۶۰۰ آمپر برای یک ساختمان اداری، تحویل دو ماه دیگر' ); ?>"></textarea>
 			</div>
 			<div class="rfq-field rfq-field--challenge" data-f="challenge" data-challenge hidden>
 				<label class="rfq-label" for="<?php echo esc_attr( $psb_uid ); ?>-answer">سؤال امنیتی: حاصل <bdi class="rfq-q" data-q></bdi> چند می‌شود؟ <span class="rfq-req" aria-hidden="true">*</span></label>
@@ -75,8 +83,10 @@ $psb_full  = function_exists( 'psb_quote_url' ) ? psb_quote_url( $psb_post ? raw
 		</div>
 		<p class="rfq-err rfq-err--submit" data-err="submit" role="alert"></p>
 		<div class="rfq-quick-actions">
-			<button type="submit" class="btn btn-primary" data-act="submit">ارسال درخواست</button>
-			<a class="rfq-link" href="<?php echo esc_url( $psb_full ); ?>">فرم کامل، با امکان ارسال نقشه</a>
+			<button type="submit" class="btn btn-primary" data-act="submit"><?php echo esc_html( $psb_parts ? 'ارسال لیست استعلام' : 'ارسال درخواست' ); ?></button>
+			<?php if ( ! $psb_parts ) : ?>
+				<a class="rfq-link" href="<?php echo esc_url( $psb_full ); ?>">فرم کامل، با امکان ارسال نقشه</a>
+			<?php endif; ?>
 		</div>
 		<p class="rfq-privacy"><?php echo esc_html( psb_rfq_opt( 'privacy_note' ) ); ?></p>
 	</form>

@@ -24,7 +24,12 @@ define( 'PSB_PLACEHOLDERS_LOADED', true );
 
 /** Key => Persian label (used in alt text). */
 function psb_placeholder_keys() {
-	return array(
+	static $keys = null;
+	if ( null !== $keys ) {
+		return $keys;
+	}
+	// Equipment / parts illustrations (eq_*) are added by inc/equipment/ through this filter.
+	return $keys = apply_filters( 'psb_placeholder_keys', array(
 		// Equipment (quote-form type keys).
 		'lv_mdb'                => 'تابلو اصلی فشار ضعیف (MDB)',
 		'lv_smdb'               => 'تابلو نیمه‌اصلی و توزیع',
@@ -61,7 +66,7 @@ function psb_placeholder_keys() {
 		'sector-infrastructure' => 'پروژه حمل‌ونقل و زیرساخت',
 		'sector-other'          => 'پروژه',
 		'default'               => 'تابلو برق',
-	);
+	) );
 }
 
 /**
@@ -309,7 +314,7 @@ function psb_placeholder_key( $post = null ) {
 
 	switch ( $post->post_type ) {
 		case 'product':
-			foreach ( array( '_psb_rfq_type', 'psb_rfq_type' ) as $meta ) {
+			foreach ( array( '_psb_eq_ill', '_psb_rfq_type', 'psb_rfq_type' ) as $meta ) {
 				$m = sanitize_key( (string) get_post_meta( $post->ID, $meta, true ) );
 				if ( $m && isset( $keys[ $m ] ) ) {
 					$key = $m;
