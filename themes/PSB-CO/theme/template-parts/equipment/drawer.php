@@ -7,7 +7,7 @@
  */
 
 ?>
-<div class="sticky-cta eq-bar" data-eq-bar role="region" aria-label="لیست استعلام">
+<div class="sticky-cta eq-bar<?php echo 'single' === psb_eq_context() ? ' eq-bar--single' : ''; ?>" data-eq-bar role="region" aria-label="لیست استعلام">
 	<span class="eq-bar-text"><?php echo psb_icon( 'quote', 'size-5 shrink-0 text-slate-500' ); // phpcs:ignore ?><span data-eq-bar-text>لیست استعلام خالی است</span></span>
 	<button type="button" class="btn btn-primary" data-eq-open>مشاهده و ارسال</button>
 </div>

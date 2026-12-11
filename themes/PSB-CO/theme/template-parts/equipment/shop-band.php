@@ -18,7 +18,7 @@ $psb_statuses = psb_catalogue_statuses();
 			<span class="eyebrow"><?php echo esc_html( psb_eq_text( 'band_eyebrow' ) ); ?></span>
 			<h2 id="eq-band-title" class="text-h3 font-bold text-foreground"><?php echo esc_html( $psb_root->name ); ?></h2>
 			<?php if ( '' !== trim( (string) $psb_root->description ) ) : ?>
-				<p class="mt-2 max-w-2xl text-[0.9375rem] leading-8 text-slate-600"><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $psb_root->description ), 40, '…' ) ); ?></p>
+				<p class="mt-2 max-w-2xl text-[0.9375rem] leading-8 text-slate-600"><?php echo esc_html( psb_eq_sentences( $psb_root->description, 260 ) ); ?></p>
 			<?php endif; ?>
 		</div>
 		<a class="link-arrow shrink-0" href="<?php echo esc_url( get_term_link( $psb_root ) ); ?>">همه تجهیزات <?php echo psb_icon( 'arrow', 'size-4' ); // phpcs:ignore ?></a>

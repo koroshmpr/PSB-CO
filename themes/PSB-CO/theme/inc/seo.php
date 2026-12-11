@@ -612,6 +612,13 @@ function psb_seo_breadcrumb_trail() {
 			if ( $parent ) {
 				$trail[] = $parent;
 			}
+			// Products: the primary category between «محصولات» and the item, as in the visible breadcrumb.
+			if ( 'product' === $post->post_type && function_exists( 'psb_product_primary_cat' ) ) {
+				$cat = psb_product_primary_cat( $post->ID );
+				if ( $cat ) {
+					$trail[] = array( $cat->name, get_term_link( $cat ) );
+				}
+			}
 		}
 		$trail[] = array( get_the_title( $post ), get_permalink( $post ) );
 	} elseif ( is_home() ) {
@@ -764,4 +771,29 @@ add_action(
 		psb_seo_print( array( psb_seo_breadcrumb_node() ) );
 	},
 	5
+);
+
+// Product breadcrumbs (visible + Rank Math BreadcrumbList): خانه › محصولات › <primary category> › <product>.
+add_filter(
+	'rank_math/frontend/breadcrumb/items',
+	static function ( $crumbs ) {
+		if ( ! is_singular( 'product' ) || ! function_exists( 'psb_product_primary_cat' ) || ! is_array( $crumbs ) || count( $crumbs ) < 2 ) {
+			return $crumbs;
+		}
+		$cat = psb_product_primary_cat( get_queried_object_id() );
+		if ( ! $cat ) {
+			return $crumbs;
+		}
+		$link = get_term_link( $cat );
+		if ( is_wp_error( $link ) ) {
+			return $crumbs;
+		}
+		foreach ( $crumbs as $c ) {
+			if ( isset( $c[1] ) && untrailingslashit( (string) $c[1] ) === untrailingslashit( $link ) ) {
+				return $crumbs; // already there.
+			}
+		}
+		array_splice( $crumbs, count( $crumbs ) - 1, 0, array( array( $cat->name, $link, 'hide_in_schema' => false ) ) );
+		return $crumbs;
+	}
 );

@@ -5695,7 +5695,8 @@ html.vt-back::view-transition-new(main) {
     border-radius: 3px;
     background-color: color-mix(in oklab, var(--color-slate-200) 60%, transparent);
     padding-inline: calc(var(--spacing) * 1.5);
-    font-size: 0.6875rem;
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
     --tw-leading: calc(var(--spacing) * 5);
     line-height: calc(var(--spacing) * 5);
     color: var(--color-slate-600);
@@ -5710,12 +5711,6 @@ html.vt-back::view-transition-new(main) {
   @media (width >= 64rem) {
     .cat-seg-count {
       padding-inline: calc(var(--spacing) * 2);
-    }
-  }
-  @media (width >= 64rem) {
-    .cat-seg-count {
-      font-size: var(--text-xs);
-      line-height: var(--tw-leading, var(--text-xs--line-height));
     }
   }
   @media (width >= 64rem) {

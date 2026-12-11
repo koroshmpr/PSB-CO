@@ -21,7 +21,7 @@ $psb_has_nav = true;
 
 $psb_title = $psb_term ? $psb_term->name : 'محصولات';
 $psb_desc  = $psb_term ? trim( (string) $psb_term->description ) : '';
-$psb_lead  = $psb_desc ? wp_trim_words( wp_strip_all_tags( $psb_desc ), 34, '…' ) : ( $psb_eq_root
+$psb_lead  = $psb_desc ? ( function_exists( 'psb_eq_sentences' ) ? psb_eq_sentences( $psb_desc ) : wp_trim_words( wp_strip_all_tags( $psb_desc ), 34, '…' ) ) : ( ! $psb_term && $psb_eq_root
 	? 'تابلوهای برق با طراحی و ساخت سفارشی برای هر پروژه، و تجهیزات و قطعات برق نو از موجودی انبار.'
 	: 'طراحی و ساخت سفارشی تابلوهای برق فشار متوسط، فشار ضعیف و فرمان و کنترل بر اساس نقشه تک‌خطی و مشخصات فنی هر پروژه. قیمت هر تابلو پس از بررسی مشخصات پروژه اعلام می‌شود.' );
 
@@ -87,7 +87,7 @@ get_template_part(
 
 		<div class="min-w-0 lg:col-span-9">
 			<?php if ( $psb_sb_kids ) : ?>
-				<div class="eq-ftoolbar eq-ftoolbar--mobile">
+				<div class="eq-ftoolbar">
 					<button type="button" class="eq-fbar" data-eq-fopen aria-haspopup="dialog">
 						<span class="eq-fbar-icon"><?php echo psb_icon( 'filter', 'size-5' ); // phpcs:ignore ?></span>
 						<span class="eq-fbar-text"><small>دسته‌بندی و جستجو</small><b><?php echo esc_html( $psb_cur_name ); ?></b></span>
@@ -95,9 +95,10 @@ get_template_part(
 						<span class="eq-fbar-count" data-eq-shown><?php echo esc_html( psb_fa_num( (int) $wp_query->found_posts ) ); ?> محصول</span>
 						<?php echo psb_icon( 'chevron', 'size-4 eq-fbar-chev' ); // phpcs:ignore ?>
 					</button>
+					<p class="eq-ftoolbar-count" data-eq-shown><?php echo esc_html( psb_fa_num( (int) $wp_query->found_posts ) ); ?> محصول</p>
 				</div>
 			<?php endif; ?>
-			<div class="catalogue-head<?php echo ( ! $psb_term && $psb_eq_root ) || $psb_sb_kids ? ' is-quiet' : ''; ?>">
+			<div class="catalogue-head<?php echo $psb_eq_root ? ' sr-only' : ''; ?>">
 				<h2 id="catalogue-title" class="text-base font-semibold text-foreground"><?php echo esc_html( $psb_term ? 'محصولات ' . $psb_term->name : ( $psb_eq_root ? 'تابلو برق — ساخت سفارشی' : 'همه محصولات' ) ); ?></h2>
 				<p class="text-sm text-slate-600" data-eq-shown><?php echo esc_html( psb_fa_num( (int) $wp_query->found_posts ) ); ?> محصول</p>
 			</div>

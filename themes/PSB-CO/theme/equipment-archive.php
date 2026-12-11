@@ -15,7 +15,7 @@ global $wp_query;
 $psb_term = get_queried_object();
 $psb_root = psb_eq_root_term();
 $psb_desc = trim( (string) $psb_term->description );
-$psb_lead = $psb_desc ? wp_trim_words( wp_strip_all_tags( $psb_desc ), 40, '…' ) : '';
+$psb_lead = $psb_desc ? psb_eq_sentences( $psb_desc ) : '';
 
 get_template_part(
 	'template-parts/global/page-hero',
@@ -49,6 +49,10 @@ $psb_cats   = function_exists( 'psb_eq_child_cats' ) ? psb_eq_child_cats() : arr
 	<?php get_template_part( 'template-parts/product/cat-nav', null, array( 'term' => $psb_term, 'part' => 'segments' ) ); ?>
 	<div class="grid lg:grid-cols-12 lg:gap-6">
 		<div class="eq-side min-w-0 lg:col-span-3 lg:self-start">
+			<div class="eq-side-list" data-eq-sidelist hidden>
+				<span><?php echo psb_icon( 'quote', 'size-5 shrink-0 text-slate-500' ); // phpcs:ignore ?><b data-eq-bar-text></b></span>
+				<button type="button" class="btn btn-primary btn-sm" data-eq-open>مشاهده و ارسال</button>
+			</div>
 			<label class="eq-fsearch eq-only-desk eq-side-search"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="نام، برند یا کد مدل…" autocomplete="off"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label>
 			<div class="max-lg:hidden"><?php get_template_part( 'template-parts/product/cat-nav', null, array( 'term' => $psb_term ) ); ?></div>
 			<?php if ( $psb_filter ) : ?>
@@ -124,7 +128,7 @@ $psb_cats   = function_exists( 'psb_eq_child_cats' ) ? psb_eq_child_cats() : arr
 						the_post();
 						?>
 						<?php
-						$psb_q = array( get_the_title(), get_post_meta( get_the_ID(), '_psb_eq_brand', true ), get_post_meta( get_the_ID(), '_psb_eq_series', true ) );
+						$psb_q = array( get_the_title(), get_post_meta( get_the_ID(), '_psb_eq_brand', true ), psb_eq_brand_aliases( get_post_meta( get_the_ID(), '_psb_eq_brand', true ) ), get_post_meta( get_the_ID(), '_psb_eq_series', true ) );
 						foreach ( psb_eq_rows( get_the_ID() ) as $psb_r ) {
 							$psb_q[] = psb_eq_row_label( psb_eq_kind( get_the_ID() ), $psb_r );
 						}

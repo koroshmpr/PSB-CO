@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const PSB_SEARCH_INDEX_KEY = 'psb_search_index_v6'; // v6: equipment as virtual type «equipment», tabs + card kinds in the response.
+const PSB_SEARCH_INDEX_KEY = 'psb_search_index_v7'; // v6: equipment as virtual type «equipment», tabs + card kinds in the response.
 const PSB_SEARCH_VER_KEY   = 'psb_search_ver';
 
 /**
@@ -279,7 +279,10 @@ function psb_search_index() {
 				}
 			}
 		}
-		$meta_text = mb_substr( implode( ' · ', array_unique( $meta ) ), 0, 900 );
+		if ( 'product' === $p->post_type && function_exists( 'psb_eq_brand_aliases' ) ) {
+			$meta[] = psb_eq_brand_aliases( get_post_meta( $p->ID, '_psb_eq_brand', true ) );
+		}
+		$meta_text = mb_substr( implode( ' · ', array_unique( array_filter( $meta ) ) ), 0, 900 );
 		$plain     = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( strip_shortcodes( $p->post_excerpt . ' ' . $p->post_content ) ) ) );
 		$plain     = mb_substr( html_entity_decode( $plain, ENT_QUOTES, 'UTF-8' ), 0, 1400 );
 

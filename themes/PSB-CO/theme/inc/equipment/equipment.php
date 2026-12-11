@@ -19,7 +19,6 @@ define( 'PSB_EQ_ROOT', 'electrical-equipment' );
 
 require __DIR__ . '/admin.php';
 require __DIR__ . '/frontend.php';
-require __DIR__ . '/seed.php'; // one-time live import (remove after use)
 
 /** Table types (kind => label). The columns of each are in psb_eq_columns(). */
 function psb_eq_kinds() {
@@ -117,6 +116,9 @@ function psb_eq_cell( $kind, $row, $col ) {
 	if ( 'poles' === $col && '' !== $v ) {
 		return psb_eq_poles( $v );
 	}
+	if ( 'series' === $col ) {
+		return (string) preg_replace( '/^سری\s+/u', '', $v ); // the column is already «سری».
+	}
 	return $v;
 }
 
@@ -152,7 +154,43 @@ function psb_eq_val( $v ) {
 	if ( '' !== $v && ! preg_match( '/[\x{0600}-\x{06FF}]/u', $v ) ) {
 		return '<bdi class="lat" dir="ltr">' . esc_html( $v ) . '</bdi>';
 	}
-	return psb_lat( $v );
+	return psb_eq_switch_codes( psb_lat( $v ) );
+}
+
+/** Switch position codes inside Persian text — «(0-I)», «I-0-II», «0-Y-Δ» — as one LTR run with Latin digits. */
+function psb_eq_switch_codes( $html ) {
+	return (string) preg_replace( '/(?<![\p{L}\p{N}>])(\(?(?:\d+|I{1,3}|Y|Δ)(?:-(?:\d+|I{1,3}|Y|Δ))+\)?)(?![\p{L}\p{N}<])/u', '<bdi class="lat" dir="ltr">$1</bdi>', $html );
+}
+
+/** First sentence(s) of a text, at most about $max characters, never cut mid-sentence (hero leads, band). */
+function psb_eq_sentences( $text, $max = 230 ) {
+	$text = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) $text ) ) );
+	if ( mb_strlen( $text ) <= $max ) {
+		return $text;
+	}
+	$out = '';
+	foreach ( preg_split( '/(?<=[.!؟?])\s+/u', $text ) as $s ) {
+		if ( '' !== $out && mb_strlen( $out . ' ' . $s ) > $max ) {
+			break;
+		}
+		$out = trim( $out . ' ' . $s );
+	}
+	if ( mb_strlen( $out ) > $max + 60 ) { // one very long sentence: end at a clause.
+		$cut = mb_substr( $out, 0, $max );
+		$pos = max( (int) mb_strrpos( $cut, '؛' ), (int) mb_strrpos( $cut, '،' ) );
+		$out = $pos > 60 ? mb_substr( $cut, 0, $pos ) . '.' : $cut . '…';
+	}
+	return $out;
+}
+
+/** Persian spellings of brand names (search). */
+function psb_eq_brand_aliases( $brand ) {
+	$map = array(
+		'aeg' => 'آ ای جی آاگ', 'legrand' => 'لگراند لوگراند', 'moeller' => 'مولر موئلر', 'merlin gerin' => 'مرلین ژرن مرلین گرین',
+		'schrack' => 'شراک', 'busch' => 'بوش بوش یگر', 'goldstar' => 'گلداستار گلد استار ال جی', 'kopp' => 'کوپ', 'neptun' => 'نپتون',
+		'eti' => 'ای تی آی اتی', 'ega' => 'ای جی ای', 'unelec' => 'یونلک', 'izlake' => 'ایزلیک', 'f&g' => 'اف اند جی', 'الکترا' => 'elektra electra',
+	);
+	return $map[ strtolower( trim( (string) $brand ) ) ] ?? '';
 }
 
 /** Price text: «۱۲٬۵۰۰٬۰۰۰ تومان» or ''. */

@@ -36,9 +36,15 @@
 		String(text || '').split(sep).forEach(function (part, i, all) {
 			if (!part) return;
 			var latin = !/[\u0600-\u06FF]/.test(part) && /[A-Za-z0-9]/.test(part);
-			var node = latin ? document.createElement('bdi') : document.createTextNode(part);
-			if (latin) { node.className = 'lat'; node.dir = 'ltr'; node.textContent = part; }
-			el.appendChild(node);
+			if (latin) { var b = document.createElement('bdi'); b.className = 'lat'; b.dir = 'ltr'; b.textContent = part; el.appendChild(b); }
+			else {
+				// «(0-I)», «I-0-II», «0-Y-Δ» inside Persian text: one LTR Latin run.
+				part.split(/(\(?(?:\d+|I{1,3}|Y|Δ)(?:-(?:\d+|I{1,3}|Y|Δ))+\)?)/).forEach(function (s, k) {
+					if (!s) return;
+					if (k % 2) { var c = document.createElement('bdi'); c.className = 'lat'; c.dir = 'ltr'; c.textContent = s; el.appendChild(c); }
+					else el.appendChild(document.createTextNode(s));
+				});
+			}
 			if (i < all.length - 1) el.appendChild(document.createTextNode(sep === ' ' ? ' ' : '، '));
 		});
 	}
@@ -59,9 +65,12 @@
 	}
 	function render(sent) {
 		var n = list.length, total = list.reduce(function (a, x) { return a + x.qty; }, 0);
-		var text = n ? 'لیست استعلام: ' + fa(n) + ' قلم' + (total !== n ? ' (' + fa(total) + ' عدد)' : '') : 'لیست استعلام خالی است';
+		var text = n ? 'لیست استعلام: ' + fa(n) + ' قلم' + (total !== n ? '، ' + fa(total) + ' عدد' : '') : (document.getElementById('models') ? 'مدل را انتخاب و به لیست اضافه کنید' : 'لیست استعلام خالی است');
 		$$('[data-eq-bar-text]').forEach(function (e) { if (e.textContent !== text) { e.textContent = text; if (!quiet) bump(e); } });
 		$$('[data-eq-bar]').forEach(function (b) { b.classList.toggle('has-items', n > 0); });
+		$$('[data-eq-sidelist]').forEach(function (b) { b.hidden = !n; });
+		// Single item page, empty list: the bar's button leads to the models table instead of an empty drawer.
+		$$('[data-eq-bar] [data-eq-open]').forEach(function (b) { b.textContent = n || !document.getElementById('models') ? 'مشاهده و ارسال' : 'انتخاب مدل'; });
 		$$('[data-eq-aside-text]').forEach(function (e) { e.textContent = n ? fa(n) + ' قلم در لیست استعلام شماست.' : 'هنوز کالایی به لیست اضافه نشده است.'; });
 		// Table rows: pressed state + qty from the list.
 		$$('[data-eq-row]').forEach(function (r) {
@@ -193,6 +202,7 @@
 			}
 		});
 		document.addEventListener('keydown', function (e) {
+			if (e.key === 'Escape' && fs.open && e.target.closest('[data-eq-fsheet] [data-eq-fq]')) { e.preventDefault(); fClose(); return; }
 			if (e.key !== 'Enter' || !e.target.closest('[data-eq-fq]')) return;
 			e.preventDefault(); clearTimeout(qt); filterCards(); // Enter: apply now, no wait
 			if (fs.open) fClose();
@@ -236,7 +246,12 @@
 	/* ---------------------------------------------------------------- events */
 	document.addEventListener('click', function (e) {
 		var t;
-		if ((t = e.target.closest('[data-eq-open]'))) { e.preventDefault(); open(); return; }
+		if ((t = e.target.closest('[data-eq-open]'))) {
+			e.preventDefault();
+			var models = document.getElementById('models');
+			if (!list.length && models && !t.closest('[data-eq-drawer]')) { models.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return; }
+			open(); return;
+		}
 		if ((t = e.target.closest('[data-eq-close]'))) { close(); return; }
 		if ((t = e.target.closest('[data-eq-step]'))) {
 			var box = t.closest('.eq-qty'), inp = $('input', box), v = Math.max(1, Math.min(99999, qtyOf(inp.value) + parseInt(t.dataset.eqStep, 10)));

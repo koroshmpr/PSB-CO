@@ -414,3 +414,24 @@ html.eq-lock { overflow: hidden; }
 
 /* The «نوع» group has long labels: one option per row. */
 .eq-fsheet .eq-fbrands.is-wide > .eq-fcheck { float: none; inline-size: 100%; }
+
+/* QA fixes */
+.eq-side-list { display: none; }
+@media (width >= 64rem) {
+	.eq-side-list:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: 1rem; padding: .6rem .7rem; border: 1px solid var(--eq-fg); border-radius: 8px; background: #fff; font-size: .8125rem; }
+	.eq-side-list span { display: inline-flex; align-items: center; gap: .4rem; min-inline-size: 0; }
+	.eq-side-list b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.eq-side-list .btn { flex: none; min-block-size: 2.25rem; padding-inline: .75rem; font-size: .8125rem; }
+	body:has(.eq-side) .sticky-cta.eq-bar.has-items { display: none; } /* the side column carries the list there */
+	body:has(.eq-side) #footer { padding-bottom: 0; }
+}
+.eq-bar-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eq-bar-text span { overflow: hidden; text-overflow: ellipsis; }
+@media (width < 64rem) { .sticky-cta.eq-bar--single { display: flex; } } /* item page: CTA «انتخاب مدل» even with an empty list */
+.eq-cell { display: inline; }
+.eq-qty { block-size: 2.5rem; }
+.eq-li .eq-qty { block-size: 2.5rem; }
+.eq-li .eq-qty-btn { inline-size: 2.4rem; }
+.eq-li-rm { inline-size: 2.5rem; block-size: 2.5rem; }
+.eq-badge, .eq-card--compact .eq-badge, .eq-card .eq-badge { font-size: .75rem; }
+@media (48rem <= width < 64rem) { .page-hero .product-gallery-main { max-block-size: 24rem; } .page-hero .product-gallery-main img, .page-hero .product-gallery-main svg { max-block-size: 24rem; object-fit: contain; } }

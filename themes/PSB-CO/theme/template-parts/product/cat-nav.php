@@ -73,7 +73,7 @@ if ( 'segments' === ( $args['part'] ?? 'nav' ) ) {
 			list( $psb_top, $psb_n, , $psb_is_eq ) = $psb_g;
 			$psb_url = $psb_is_eq ? get_term_link( $psb_top ) : psb_shop_url();
 			?>
-			<a class="cat-seg" href="<?php echo esc_url( is_wp_error( $psb_url ) ? psb_shop_url() : $psb_url ); ?>"<?php echo $psb_i === $psb_active_g ? ' aria-current="true"' : ''; ?>>
+			<a class="cat-seg" href="<?php echo esc_url( is_wp_error( $psb_url ) ? psb_shop_url() : $psb_url ); ?>"<?php echo $psb_i === $psb_active_g ? ' aria-current="' . ( ( $psb_is_eq ? $psb_is( $psb_top ) : $psb_shop ) ? 'page' : 'true' ) . '"' : ''; ?>>
 				<span class="cat-seg-icon"><?php echo psb_icon( $psb_is_eq ? 'breaker' : 'cabinet', 'size-6' ); // phpcs:ignore ?></span>
 				<span class="cat-seg-text">
 					<b><span class="lg:hidden"><?php echo esc_html( $psb_is_eq ? 'تجهیزات و قطعات' : $psb_top->name ); ?></span><span class="hidden lg:inline"><?php echo esc_html( $psb_top->name ); ?></span></b>

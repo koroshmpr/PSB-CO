@@ -7,8 +7,9 @@
  * $args: title, text, class
  */
 $psb_phone = psb_primary_phone();
-$psb_title = $args['title'] ?? 'استعلام قیمت برای پروژه';
-$psb_text  = $args['text'] ?? 'نقشه تک‌خطی یا فهرست تجهیزات را ارسال کنید؛ کارشناس فنی برای بررسی با شما تماس می‌گیرد.';
+$psb_eq    = function_exists( 'psb_eq_context' ) && psb_eq_context(); // stock items: no project / single-line drawing wording.
+$psb_title = $args['title'] ?? ( $psb_eq ? 'استعلام قیمت تجهیزات و قطعات' : 'استعلام قیمت برای پروژه' );
+$psb_text  = $args['text'] ?? ( $psb_eq ? 'مدل و تعداد کالاهای مورد نیاز را در لیست استعلام بفرستید یا با واحد فروش تماس بگیرید.' : 'نقشه تک‌خطی یا فهرست تجهیزات را ارسال کنید؛ کارشناس فنی برای بررسی با شما تماس می‌گیرد.' );
 ?>
 <section class="cta-band on-dark <?php echo esc_attr( $args['class'] ?? '' ); ?>" aria-labelledby="cta-band-title">
 	<div class="container cta-band-inner">
@@ -17,8 +18,8 @@ $psb_text  = $args['text'] ?? 'نقشه تک‌خطی یا فهرست تجهیز
 			<p class="cta-band-text"><?php echo esc_html( $psb_text ); ?></p>
 		</div>
 		<div class="cta-band-actions">
-			<a class="btn btn-white max-sm:w-full" href="<?php echo esc_url( psb_quote_url() ); ?>">
-				ارسال درخواست استعلام
+			<a class="btn btn-white max-sm:w-full" href="<?php echo esc_url( $psb_eq ? '#eq-list' : psb_quote_url() ); ?>"<?php echo $psb_eq ? ' data-eq-open' : ''; ?>>
+				<?php echo esc_html( $psb_eq ? 'لیست استعلام' : 'ارسال درخواست استعلام' ); ?>
 				<?php echo psb_icon( 'arrow', 'btn-arrow' ); // phpcs:ignore ?>
 			</a>
 			<?php if ( $psb_phone ) : ?>

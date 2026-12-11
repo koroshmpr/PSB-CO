@@ -48,7 +48,7 @@ while ( have_posts() ) :
 		foreach ( $psb_filters as $psb_k => $psb_f ) {
 			$psb_v = (string) ( $psb_r[ $psb_k ] ?? '' );
 			if ( '' !== $psb_v ) {
-				$psb_filters[ $psb_k ][1][ $psb_v ] = 'poles' === $psb_k ? psb_eq_poles( $psb_v ) : $psb_v;
+				$psb_filters[ $psb_k ][1][ $psb_v ] = 'poles' === $psb_k ? psb_eq_poles( $psb_v ) : psb_eq_cell( $psb_kind, array( $psb_k => $psb_v ), $psb_k );
 			}
 		}
 	}
@@ -155,6 +155,10 @@ while ( have_posts() ) :
 			<div class="eq-models-grid<?php echo $psb_side ? ' has-side' : ''; ?>">
 			<?php if ( $psb_side ) : ?>
 				<div class="eq-side">
+					<div class="eq-side-list" data-eq-sidelist hidden>
+						<span><?php echo psb_icon( 'quote', 'size-5 shrink-0 text-slate-500' ); // phpcs:ignore ?><b data-eq-bar-text></b></span>
+						<button type="button" class="btn btn-primary btn-sm" data-eq-open>مشاهده و ارسال</button>
+					</div>
 					<label class="eq-fsearch eq-only-desk eq-side-search"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="کد یا نوع مدل…" autocomplete="off"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label>
 					<dialog class="eq-fsheet<?php echo $psb_filters ? '' : ' eq-fsheet--mobile-only'; // no filter groups: desktop keeps only the search box ?>" data-eq-fsheet data-unit="مدل" aria-labelledby="eq-filter-title">
 						<div class="eq-fsheet-head">
@@ -216,14 +220,14 @@ while ( have_posts() ) :
 								$psb_data .= ' data-f-' . $psb_k . '="' . esc_attr( (string) ( $psb_r[ $psb_k ] ?? '' ) ) . '"';
 							}
 							?>
-							<tr class="eq-row<?php echo $psb_off ? ' is-out' : ''; ?>" data-f-q="<?php echo esc_attr( $psb_label . ' ' . ( $psb_r['series'] ?? '' ) . ' ' . ( $psb_r['note'] ?? '' ) ); ?>" data-eq-row data-pid="<?php echo esc_attr( $psb_id ); ?>" data-key="<?php echo esc_attr( $psb_r['key'] ); ?>" data-title="<?php echo esc_attr( $psb_title ); ?>" data-label="<?php echo esc_attr( $psb_label ); ?>" data-url="<?php echo esc_url( $psb_url ); ?>"<?php echo $psb_data; // phpcs:ignore ?>>
+							<tr class="eq-row<?php echo $psb_off ? ' is-out' : ''; ?>" data-f-q="<?php echo esc_attr( $psb_label . ' ' . ( $psb_r['series'] ?? '' ) . ' ' . ( $psb_r['note'] ?? '' ) . ' ' . psb_eq_brand_aliases( $psb_brand ) ); ?>" data-eq-row data-pid="<?php echo esc_attr( $psb_id ); ?>" data-key="<?php echo esc_attr( $psb_r['key'] ); ?>" data-title="<?php echo esc_attr( $psb_title ); ?>" data-label="<?php echo esc_attr( $psb_label ); ?>" data-url="<?php echo esc_url( $psb_url ); ?>"<?php echo $psb_data; // phpcs:ignore ?>>
 								<?php
 								$psb_first = true;
 								foreach ( $psb_cols as $psb_c => $psb_cl ) :
 									$psb_val = psb_eq_cell( $psb_kind, $psb_r, $psb_c );
 									?>
 									<td data-th="<?php echo esc_attr( $psb_cl ); ?>"<?php echo $psb_first ? ' class="eq-td-main"' : ''; ?>>
-										<?php echo '' !== $psb_val ? psb_eq_val( $psb_val ) : '<span class="text-slate-400">—</span>'; // phpcs:ignore ?>
+										<span class="eq-cell"><?php echo '' !== $psb_val ? psb_eq_val( $psb_val ) : '<span class="text-slate-400">—</span>'; // phpcs:ignore ?></span>
 										<?php if ( $psb_first && ! empty( $psb_r['note'] ) ) : ?>
 											<small class="eq-note"><?php echo psb_eq_val( $psb_r['note'] ); // phpcs:ignore ?></small>
 										<?php endif; ?>
@@ -296,7 +300,7 @@ while ( have_posts() ) :
 			'post_status'  => psb_catalogue_statuses(),
 			'numberposts'  => 4,
 			'post__not_in' => array( $psb_id ),
-			'orderby'      => 'rand',
+			'orderby'      => array( 'menu_order' => 'ASC', 'title' => 'ASC' ),
 			'tax_query'    => array( array( 'taxonomy' => 'product_cat', 'terms' => $psb_pcat->term_id ) ), // phpcs:ignore
 		)
 	) : array();
