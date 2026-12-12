@@ -121,7 +121,7 @@ function psb_rfq_message_lines( $post_id, $d ) {
 			$code  = isset( $p['code'] ) ? (string) $p['code'] : '';
 			$model = (string) $p['label'];
 			if ( '' !== $code ) {
-				$model = preg_replace( '/^[،\s]+|[،\s]+$/u', '', preg_replace( '/(^|،\s*)' . preg_quote( $code, '/' ) . '$/u', '', $model ) ); // trim() is byte-based and would cut Persian letters.
+				$model = preg_replace( '/^[،\s]+|[،\s]+$/u', '', preg_replace( '/(^|،\s*)' . preg_quote( $code, '/' ) . '(?=،|$)/u', '', $model ) ); // trim() is byte-based and would cut Persian letters.
 			}
 			$lines[] = psb_rfq_fa( $i + 1 ) . '. ' . psb_rfq_b( $m( $p['title'] ) );
 			if ( '' !== $model ) {

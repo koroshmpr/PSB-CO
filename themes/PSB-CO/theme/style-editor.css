@@ -8111,9 +8111,6 @@ html.vt-back::view-transition-new(main) {
 .table {
   display: table;
 }
-.table-cell {
-  display: table-cell;
-}
 .aspect-3\/4 {
   aspect-ratio: 3/4;
 }

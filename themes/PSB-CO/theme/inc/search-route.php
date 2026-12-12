@@ -280,7 +280,8 @@ function psb_search_index() {
 			}
 		}
 		if ( 'product' === $p->post_type && function_exists( 'psb_eq_brand_aliases' ) ) {
-			$meta[] = psb_eq_brand_aliases( get_post_meta( $p->ID, '_psb_eq_brand', true ) );
+			$brands = psb_eq_brands( $p->ID ); // first: the text is cut at 900 characters.
+			array_unshift( $meta, implode( ' ', $brands ), implode( ' ', array_filter( array_map( 'psb_eq_brand_aliases', $brands ) ) ) );
 		}
 		$meta_text = mb_substr( implode( ' · ', array_unique( array_filter( $meta ) ) ), 0, 900 );
 		$plain     = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( strip_shortcodes( $p->post_excerpt . ' ' . $p->post_content ) ) ) );
@@ -568,7 +569,7 @@ function psb_search_meta_line( $id, $type ) {
 			$cat = function_exists( 'psb_product_primary_cat' ) ? psb_product_primary_cat( $id ) : null;
 			return $cat ? $cat->name : '';
 		case 'equipment':
-			// «AEG Elfa، ۳ مدل، ۶ تا ۲۰ آمپر» — brand + models + current range (no «·»: it reads like a Persian zero).
+			// «AEG، BCC و ۱۸ برند دیگر، ۹۳ مدل، ۱ تا ۱۰۰ آمپر» — brand + models + current range (no «·»: it reads like a Persian zero).
 			$parts = array_filter( array( function_exists( 'psb_eq_brand_line' ) ? psb_eq_brand_line( $id ) : '' ) );
 			if ( function_exists( 'psb_eq_summary' ) ) {
 				$s       = psb_eq_summary( $id );

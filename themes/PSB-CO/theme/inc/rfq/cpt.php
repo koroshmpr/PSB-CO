@@ -164,7 +164,7 @@ function psb_rfq_field_display( $key, $value ) {
 /** Heading of a line item: board type, or «<equipment title> — <model>» for an equipment inquiry row. */
 function psb_rfq_item_label( $item ) {
 	if ( ! empty( $item['part']['title'] ) ) {
-		return $item['part']['title'] . ' — ' . $item['part']['label'];
+		return implode( ' — ', array_filter( array( $item['part']['title'], $item['part']['label'] ), 'strlen' ) );
 	}
 	return psb_rfq_type_label( $item['type'] );
 }

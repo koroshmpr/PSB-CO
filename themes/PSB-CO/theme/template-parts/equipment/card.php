@@ -19,7 +19,7 @@ $psb_brand = psb_eq_brand_line( $psb_id );
 $psb_sum   = psb_eq_summary( $psb_id );
 $psb_kind  = psb_eq_kind( $psb_id );
 ?>
-<article class="eq-card<?php echo $psb_small ? ' eq-card--compact' : ''; ?>" data-brand="<?php echo esc_attr( (string) get_post_meta( $psb_id, '_psb_eq_brand', true ) ); ?>" data-kind="<?php echo esc_attr( $psb_kind ); ?>">
+<article class="eq-card<?php echo $psb_small ? ' eq-card--compact' : ''; ?>" data-kind="<?php echo esc_attr( $psb_kind ); ?>">
 	<a class="eq-card-media" href="<?php echo esc_url( $psb_url ); ?>" tabindex="-1" aria-hidden="true">
 		<?php if ( $psb_sum['off'] ) : ?>
 			<span class="eq-off eq-card-off"><?php echo esc_html( ( $psb_sum['priced'] > 1 ? 'تا ' : '' ) . psb_fa_num( $psb_sum['off'] ) . '٪ تخفیف' ); ?></span>

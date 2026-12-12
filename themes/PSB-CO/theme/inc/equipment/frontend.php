@@ -144,9 +144,11 @@ add_action(
 
 /* ---------------------------------------------------------------- helpers for templates */
 
-/** Brand + series line, e.g. «AEG · Elfa». */
-function psb_eq_brand_line( $id ) {
-	return implode( ' ', array_filter( array( (string) get_post_meta( $id, '_psb_eq_brand', true ), (string) get_post_meta( $id, '_psb_eq_series', true ) ) ) );
+/** Brand line: «AEG» / «AEG، BCC، Goldstar و ۱۸ برند دیگر». */
+function psb_eq_brand_line( $id, $max = 3 ) {
+	$b = psb_eq_brands( $id );
+	$n = count( $b );
+	return $n > $max + 1 ? implode( '، ', array_slice( $b, 0, $max ) ) . ' و ' . psb_fa_num( $n - $max ) . ' برند دیگر' : implode( '، ', $b );
 }
 
 /** Facts line of a product: «۳ مدل · 6–20A · 6kA». */

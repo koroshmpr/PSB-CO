@@ -19,6 +19,9 @@ define( 'PSB_EQ_ROOT', 'electrical-equipment' );
 
 require __DIR__ . '/admin.php';
 require __DIR__ . '/frontend.php';
+if ( file_exists( __DIR__ . '/stock-import-once.php' ) ) {
+	require __DIR__ . '/stock-import-once.php'; // one-time live import of the 2026-12 stock list (remove after use).
+}
 
 /** Table types (kind => label). The columns of each are in psb_eq_columns(). */
 function psb_eq_kinds() {
@@ -33,54 +36,19 @@ function psb_eq_kinds() {
 	);
 }
 
-/** Column definitions per kind: key => label. On the item page a column that is empty in every row is hidden. */
+/**
+ * Column definitions per kind: key => label. The brand is a column of the models, never part of the product name.
+ * On the item page a column that is empty in every row is hidden.
+ */
 function psb_eq_columns( $kind ) {
 	$cols = array(
-		'mcb'      => array(
-			'code'    => 'مدل / کد',
-			'poles'   => 'قطب',
-			'current' => 'جریان نامی',
-			'curve'   => 'منحنی',
-			'ka'      => 'قدرت قطع',
-			'volt'    => 'ولتاژ',
-			'brand'   => 'برند',
-		),
-		'rotary'   => array(
-			'desc'    => 'نوع',
-			'current' => 'جریان',
-			'code'    => 'کد تیپ',
-			'series'  => 'سری',
-		),
-		'terminal' => array(
-			'size'  => 'سایز',
-			'code'  => 'کد',
-			'brand' => 'برند',
-		),
-		'breaker'  => array(
-			'desc'    => 'نوع',
-			'current' => 'جریان نامی',
-			'poles'   => 'قطب',
-			'spec'    => 'مشخصات',
-			'brand'   => 'برند',
-		),
-		'contactor' => array(
-			'desc'     => 'نوع',
-			'power'    => 'توان',
-			'contacts' => 'کنتاکت',
-			'coil'     => 'بوبین',
-			'brand'    => 'برند',
-		),
-		'overload' => array(
-			'range' => 'رنج تنظیم',
-			'desc'  => 'نوع',
-			'brand' => 'برند',
-		),
-		'generic'  => array(
-			'code' => 'مدل / کد',
-			'desc' => 'شرح',
-			'spec' => 'مشخصات',
-			'brand' => 'برند',
-		),
+		'mcb'       => array( 'code' => 'مدل / کد', 'brand' => 'برند', 'poles' => 'قطب', 'current' => 'جریان نامی', 'curve' => 'منحنی', 'ka' => 'قدرت قطع', 'volt' => 'ولتاژ' ),
+		'rotary'    => array( 'desc' => 'نوع', 'brand' => 'برند', 'current' => 'جریان', 'code' => 'کد تیپ', 'series' => 'سری' ),
+		'terminal'  => array( 'size' => 'سایز', 'brand' => 'برند', 'code' => 'کد' ),
+		'breaker'   => array( 'desc' => 'نوع', 'brand' => 'برند', 'current' => 'جریان نامی', 'poles' => 'قطب', 'spec' => 'مشخصات' ),
+		'contactor' => array( 'desc' => 'نوع', 'brand' => 'برند', 'power' => 'توان', 'contacts' => 'کنتاکت', 'coil' => 'بوبین' ),
+		'overload'  => array( 'range' => 'رنج تنظیم', 'brand' => 'برند', 'desc' => 'نوع' ),
+		'generic'   => array( 'code' => 'مدل / کد', 'desc' => 'شرح', 'brand' => 'برند', 'spec' => 'مشخصات' ),
 	);
 	return isset( $cols[ $kind ] ) ? $cols[ $kind ] : $cols['generic'];
 }
@@ -163,8 +131,8 @@ function psb_eq_cell( $kind, $row, $col ) {
 	return $v;
 }
 
-/** Short label of a row, e.g. «سه‌پل · 20A · منحنی L · 6kA» / «سه‌فاز یکطرفه · 25A · TNA 16/3». */
-function psb_eq_row_label( $kind, $row ) {
+/** Short label of a row, e.g. «سه‌پل، 20A، منحنی L، 6kA، AEG» / «سه‌فاز یکطرفه، 25A، TNA 16/3، الکترا». */
+function psb_eq_row_label( $kind, $row, $with_brand = true ) {
 	$p = array();
 	if ( 'mcb' === $kind ) {
 		$p[] = psb_eq_poles( $row['poles'] ?? '' );
@@ -178,9 +146,6 @@ function psb_eq_row_label( $kind, $row ) {
 		$p[] = $row['desc'] ?? '';
 		$p[] = $row['current'] ?? '';
 		$p[] = ! empty( $row['code'] ) ? $row['code'] : ( $row['series'] ?? '' );
-	} elseif ( 'terminal' === $kind ) {
-		$p[] = $row['size'] ?? '';
-		$p[] = $row['code'] ?? '';
 	} else {
 		foreach ( array_keys( psb_eq_columns( $kind ) ) as $c ) {
 			if ( 'brand' !== $c ) {
@@ -188,13 +153,18 @@ function psb_eq_row_label( $kind, $row ) {
 			}
 		}
 	}
-	$p[] = $row['brand'] ?? ''; // set only on pages that mix several brands.
+	if ( $with_brand ) {
+		$p[] = $row['brand'] ?? '';
+	}
 	return implode( '، ', array_filter( array_map( 'trim', $p ), 'strlen' ) );
 }
 
 /** HTML of a value: Latin-only values (codes, 6kA, 240/415V) as one LTR run in the Latin face; others via psb_lat(). */
 function psb_eq_val( $v ) {
 	$v = html_entity_decode( (string) $v, ENT_QUOTES, 'UTF-8' );
+	if ( false !== strpos( $v, '، ' ) ) { // a list («تک‌پل، 25A، منحنی U، Legrand»): every part on its own, so Latin parts keep their place.
+		return implode( '، ', array_map( 'psb_eq_val', array_filter( explode( '، ', $v ), 'strlen' ) ) );
+	}
 	if ( '' !== $v && ! preg_match( '/[\x{0600}-\x{06FF}]/u', $v ) ) {
 		return '<bdi class="lat" dir="ltr">' . esc_html( $v ) . '</bdi>';
 	}
@@ -232,10 +202,19 @@ function psb_eq_sentences( $text, $max = 230 ) {
 	return $out;
 }
 
-/** All brands of an item: its own brand + the brands of its models (pages that mix several brands). */
+/** All brands of an item (product-level brand, if any, + the brands of its models), most models first. */
 function psb_eq_brands( $id ) {
-	$b = array_merge( array( (string) get_post_meta( $id, '_psb_eq_brand', true ) ), array_column( psb_eq_rows( $id ), 'brand' ) );
-	return array_values( array_unique( array_filter( array_map( 'trim', array_map( 'strval', $b ) ), 'strlen' ) ) );
+	$n = array();
+	foreach ( array_merge( array( (string) get_post_meta( $id, '_psb_eq_brand', true ) ), array_column( psb_eq_rows( $id ), 'brand' ) ) as $b ) {
+		$b = trim( (string) $b );
+		if ( '' !== $b ) {
+			$n[ $b ] = ( $n[ $b ] ?? 0 ) + 1;
+		}
+	}
+	uksort( $n, static function ( $a, $b ) use ( $n ) {
+		return $n[ $b ] <=> $n[ $a ] ?: strnatcasecmp( $a, $b );
+	} );
+	return array_map( 'strval', array_keys( $n ) );
 }
 
 /** Persian spellings of brand names (search). */
@@ -323,6 +302,9 @@ function psb_eq_resolve_part( $part ) {
 	}
 	$pid = isset( $part['pid'] ) ? absint( $part['pid'] ) : 0;
 	$key = isset( $part['key'] ) ? sanitize_key( (string) $part['key'] ) : '';
+	if ( $pid && 'publish' !== get_post_status( $pid ) ) { // a list saved before the one-brand items were merged: same model key, new product.
+		$pid = psb_eq_merged_into( (string) get_post_meta( $pid, '_psb_eq_src', true ) );
+	}
 	if ( ! $pid || '' === $key || ! psb_eq_is( $pid ) || 'publish' !== get_post_status( $pid ) ) {
 		return null;
 	}
@@ -356,3 +338,52 @@ function psb_eq_part_rows( $part ) {
 	$rows['صفحه'] = urldecode( $part['url'] );
 	return $rows;
 }
+
+/* ---------------------------------------------------------------- merged items (_psb_eq_merge = slugs of the old products) */
+
+/** Published product that replaced an old one (by its package slug), or 0. */
+function psb_eq_merged_into( $slug ) {
+	if ( '' === $slug ) {
+		return 0;
+	}
+	$ids = get_posts( array( 'post_type' => 'product', 'post_status' => 'publish', 'numberposts' => 1, 'fields' => 'ids', 'meta_key' => '_psb_eq_merge', 'meta_value' => $slug ) ); // phpcs:ignore
+	return $ids ? (int) $ids[0] : 0;
+}
+
+/** When the replacement is published, the old one-brand products become private (kept in the dashboard; their URLs redirect to it). */
+function psb_eq_apply_merge( $id ) {
+	foreach ( (array) get_post_meta( $id, '_psb_eq_merge' ) as $slug ) {
+		foreach ( get_posts( array( 'post_type' => 'product', 'post_status' => 'publish', 'numberposts' => 5, 'fields' => 'ids', 'exclude' => array( $id ), 'meta_key' => '_psb_eq_src', 'meta_value' => (string) $slug ) ) as $old ) { // phpcs:ignore
+			wp_update_post( array( 'ID' => $old, 'post_status' => 'private' ) );
+		}
+	}
+}
+add_action(
+	'transition_post_status',
+	static function ( $new, $old, $post ) {
+		if ( 'publish' === $new && 'publish' !== $old && 'product' === $post->post_type ) {
+			psb_eq_apply_merge( $post->ID );
+		}
+	},
+	10,
+	3
+);
+
+// Old one-brand URLs (/product/aeg-elfa-mcb/ …) → the merged item.
+add_action(
+	'template_redirect',
+	static function () {
+		$slug = '';
+		if ( is_404() ) {
+			$slug = sanitize_title( (string) ( get_query_var( 'product' ) ? get_query_var( 'product' ) : get_query_var( 'name' ) ) );
+		} elseif ( is_singular( 'product' ) && 'private' === get_post_status() ) { // an admin who is logged in.
+			$slug = (string) get_post_meta( get_queried_object_id(), '_psb_eq_src', true );
+		}
+		$id   = $slug ? psb_eq_merged_into( $slug ) : 0;
+		if ( $id ) {
+			wp_safe_redirect( get_permalink( $id ), 301 );
+			exit;
+		}
+	},
+	5
+);

@@ -130,7 +130,7 @@ $psb_cats   = function_exists( 'psb_eq_child_cats' ) ? psb_eq_child_cats() : arr
 						?>
 						<?php
 						$psb_bs = psb_eq_brands( get_the_ID() );
-						$psb_q  = array( get_the_title(), get_post_meta( get_the_ID(), '_psb_eq_brand', true ), implode( ' ', array_map( 'psb_eq_brand_aliases', $psb_bs ) ), get_post_meta( get_the_ID(), '_psb_eq_series', true ) );
+						$psb_q  = array( get_the_title(), implode( ' ', array_map( 'psb_eq_brand_aliases', $psb_bs ) ), get_post_meta( get_the_ID(), '_psb_eq_series', true ) );
 						foreach ( psb_eq_rows( get_the_ID() ) as $psb_r ) {
 							$psb_q[] = psb_eq_row_label( psb_eq_kind( get_the_ID() ), $psb_r );
 						}

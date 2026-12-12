@@ -161,6 +161,7 @@
 		$$('[data-eq-freset]').forEach(function (b) { b.hidden = !n; });
 		$$('[data-eq-fapply]').forEach(function (b) { b.textContent = 'نمایش ' + fa(shown) + ' ' + unit; });
 		$$('[data-eq-shown]').forEach(function (c) { c.textContent = fa(shown) + ' ' + unit; });
+		moreRows(n > 0);
 		if (!items.some(function (li, i) { return li.hidden === next[i]; })) return;
 		var list = listEl(), my = ++ftoken;
 		var apply = function () {
@@ -179,6 +180,19 @@
 		list.classList.toggle('eq-dim', true);
 		setTimeout(apply, 140);
 	}
+	/* Long model tables: only the first rows until «نمایش … مدل دیگر» is pressed or a search / filter is on. */
+	var overRows = $$('[data-eq-row].eq-over'), moreOpen = false;
+	function moreRows(active) {
+		var b = $('[data-eq-more]'); if (!b) return;
+		var all = moreOpen || active;
+		overRows.forEach(function (r) { r.classList.toggle('eq-over', !all); });
+		b.hidden = all;
+	}
+	document.addEventListener('click', function (e) {
+		if (!e.target.closest('[data-eq-more]')) return;
+		moreOpen = true; moreRows(false);
+		var f = overRows[0] && overRows[0].querySelector('button, input'); if (f) f.focus({ preventScroll: true });
+	});
 	function fClose() {
 		if (!fs || !fs.open) return;
 		var done = function () { fs.classList.toggle('is-closing', false); if (fs.open) fs.close(); keepInView(listEl()); };

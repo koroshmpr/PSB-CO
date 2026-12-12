@@ -27,14 +27,20 @@ while ( have_posts() ) :
 	);
 	// Label data known for less than half of the models (mixed MCB pages): shown under the model name, not as mostly empty columns.
 	$psb_sparse = array();
-	foreach ( 'mcb' === $psb_kind ? array( 'curve', 'ka', 'volt' ) : array() as $psb_c ) {
+	foreach ( array( 'mcb' => array( 'curve', 'ka', 'volt' ), 'breaker' => array( 'spec' ) )[ $psb_kind ] ?? array() as $psb_c ) {
 		if ( isset( $psb_cols[ $psb_c ] ) && 2 * count( array_filter( array_column( $psb_rows, $psb_c ), 'strlen' ) ) < count( $psb_rows ) ) {
 			$psb_sparse[] = $psb_c;
 			unset( $psb_cols[ $psb_c ] );
 		}
 	}
+	$psb_brands = psb_eq_brands( $psb_id );
+	if ( count( $psb_brands ) < 2 ) {
+		unset( $psb_cols['brand'] ); // one brand for all models: shown once, in the facts.
+	}
+	if ( ! $psb_cols ) {
+		$psb_cols = array( 'code' => 'مدل' ); // a single model without specs: the item name.
+	}
 	$psb_sum    = psb_eq_summary( $psb_id );
-	$psb_brand  = (string) get_post_meta( $psb_id, '_psb_eq_brand', true );
 	$psb_pcat   = psb_product_primary_cat( $psb_id );
 	$psb_phone  = psb_primary_phone();
 	$psb_short  = trim( wp_strip_all_tags( get_the_excerpt() ) );
@@ -56,7 +62,9 @@ while ( have_posts() ) :
 		$psb_filters['current'] = array( 'جریان', array() );
 		$psb_filters['series']  = array( 'سری', array() );
 	} elseif ( 'mcb' === $psb_kind ) {
-		$psb_filters['poles'] = array( 'قطب', array() );
+		$psb_filters['poles']   = array( 'قطب', array() );
+		$psb_filters['brand']   = array( 'برند', array() );
+		$psb_filters['current'] = array( 'جریان نامی', array() );
 	} else {
 		foreach ( array( 'desc' => 'نوع', 'power' => 'توان', 'poles' => 'قطب' ) as $psb_k => $psb_l ) {
 			if ( isset( $psb_cols[ $psb_k ] ) ) {
@@ -65,7 +73,9 @@ while ( have_posts() ) :
 		}
 	}
 	if ( isset( $psb_cols['brand'] ) ) {
-		$psb_filters['brand'] = array( 'برند', array() );
+		$psb_filters = array_merge( $psb_filters, array( 'brand' => array( 'برند', array() ) ) );
+	} else {
+		unset( $psb_filters['brand'] );
 	}
 	foreach ( $psb_rows as $psb_r ) {
 		foreach ( $psb_filters as $psb_k => $psb_f ) {
@@ -76,7 +86,7 @@ while ( have_posts() ) :
 		}
 	}
 	foreach ( $psb_filters as $psb_k => $psb_f ) {
-		if ( count( $psb_f[1] ) < 2 || count( $psb_f[1] ) > 14 ) { // one value: nothing to filter; very many: search does it better.
+		if ( count( $psb_f[1] ) < 2 || count( $psb_f[1] ) > ( in_array( $psb_k, array( 'brand', 'current' ), true ) ? 40 : 14 ) ) { // one value: nothing to filter; very many: search does it better.
 			unset( $psb_filters[ $psb_k ] );
 			continue;
 		}
@@ -86,8 +96,8 @@ while ( have_posts() ) :
 	}
 
 	$psb_facts = array();
-	if ( $psb_brand ) {
-		$psb_facts[] = array( 'seal', 'برند', psb_eq_val( psb_eq_brand_line( $psb_id ) ) );
+	if ( $psb_brands ) {
+		$psb_facts[] = array( 'seal', count( $psb_brands ) > 1 ? 'برندها' : 'برند', psb_eq_val( psb_eq_brand_line( $psb_id, 4 ) ) );
 	}
 	$psb_facts[] = array( 'grid', 'مدل‌ها', esc_html( psb_fa_num( $psb_sum['rows'] ) . ' مدل، ' . psb_fa_num( $psb_sum['in'] ) . ' مدل موجود در انبار' ) );
 	if ( $psb_sum['amps'] ) {
@@ -238,7 +248,8 @@ while ( have_posts() ) :
 						// Every model gets a photo box: its own photo, or the item's line illustration (owner, 2026-12-11).
 						$psb_any_pic = true;
 						$psb_ill_url = psb_placeholder_url( psb_placeholder_key( $psb_id ), 'svg', true );
-						foreach ( $psb_rows as $psb_r ) :
+						$psb_max     = count( $psb_rows ) > 32 ? 24 : 0; // long tables: the rest opens with «نمایش … مدل دیگر», search and filters always cover all.
+						foreach ( $psb_rows as $psb_i => $psb_r ) :
 							$psb_label = psb_eq_row_label( $psb_kind, $psb_r );
 							$psb_off   = 'out' === $psb_r['status'];
 							$psb_data  = '';
@@ -246,13 +257,14 @@ while ( have_posts() ) :
 								$psb_data .= ' data-f-' . $psb_k . '="' . esc_attr( (string) ( $psb_r[ $psb_k ] ?? '' ) ) . '"';
 							}
 							?>
-							<tr class="eq-row<?php echo $psb_off ? ' is-out' : ''; ?>" data-f-q="<?php echo esc_attr( $psb_label . ' ' . ( $psb_r['series'] ?? '' ) . ' ' . ( $psb_r['note'] ?? '' ) . ' ' . psb_eq_brand_aliases( ! empty( $psb_r['brand'] ) ? $psb_r['brand'] : $psb_brand ) ); ?>" data-eq-row data-pid="<?php echo esc_attr( $psb_id ); ?>" data-key="<?php echo esc_attr( $psb_r['key'] ); ?>" data-title="<?php echo esc_attr( $psb_title ); ?>" data-label="<?php echo esc_attr( $psb_label ); ?>" data-url="<?php echo esc_url( $psb_url ); ?>"<?php echo $psb_data; // phpcs:ignore ?>>
+							<tr class="eq-row<?php echo ( $psb_off ? ' is-out' : '' ) . ( $psb_max && $psb_i >= $psb_max ? ' eq-over' : '' ); ?>" data-f-q="<?php echo esc_attr( $psb_label . ' ' . ( $psb_r['series'] ?? '' ) . ' ' . ( $psb_r['note'] ?? '' ) . ' ' . psb_eq_brand_aliases( $psb_r['brand'] ?? '' ) ); ?>" data-eq-row data-pid="<?php echo esc_attr( $psb_id ); ?>" data-key="<?php echo esc_attr( $psb_r['key'] ); ?>" data-title="<?php echo esc_attr( $psb_title ); ?>" data-label="<?php echo esc_attr( $psb_label ); ?>" data-url="<?php echo esc_url( $psb_url ); ?>"<?php echo $psb_data; // phpcs:ignore ?>>
 								<?php
 								$psb_first = true;
 								foreach ( $psb_cols as $psb_c => $psb_cl ) :
 									$psb_val = psb_eq_cell( $psb_kind, $psb_r, $psb_c );
 									if ( $psb_first && '' === $psb_val ) {
-										$psb_val = $psb_label; // no code on the label: name the model by its specs.
+										$psb_val = psb_eq_row_label( $psb_kind, $psb_r, false ); // no code on the label: name the model by its specs,
+										$psb_val = '' !== $psb_val ? $psb_val : ( '' !== $psb_label ? $psb_label : $psb_title ); // else by its brand or the item name.
 									}
 									?>
 									<?php $psb_pics = $psb_first ? array_values( array_filter( array_map( 'absint', (array) ( $psb_r['images'] ?? array() ) ), 'wp_attachment_is_image' ) ) : array(); ?>
@@ -324,6 +336,10 @@ while ( have_posts() ) :
 						<?php endforeach; ?>
 					</tbody>
 				</table>
+				<?php if ( $psb_max ) : ?>
+					<button type="button" class="eq-more" data-eq-more><?php echo esc_html( 'نمایش ' . psb_fa_num( count( $psb_rows ) - $psb_max ) . ' مدل دیگر' ); ?><?php echo psb_icon( 'chevron', 'size-4' ); // phpcs:ignore ?></button>
+					<noscript><style>.eq-over{display:revert!important}.eq-more{display:none!important}</style></noscript>
+				<?php endif; ?>
 				<p class="eq-empty" data-eq-empty hidden>مدلی با این جستجو یا فیلتر پیدا نشد.</p>
 			</div>
 			<p class="eq-foot-note"><?php echo esc_html( psb_eq_text( $psb_priced ? 'note_priced' : 'note_quote' ) . ( $psb_sum['off'] ? ' ' . psb_eq_text( 'note_sale' ) : '' ) ); ?></p>

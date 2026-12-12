@@ -367,7 +367,8 @@ add_filter(
 					unset( $data[ $key ] );
 					continue;
 				}
-				$brand = (string) get_post_meta( $post_id, '_psb_eq_brand', true );
+				$brands = psb_eq_brands( $post_id ); // several brands in one item: no single Brand is claimed.
+				$brand  = 1 === count( $brands ) ? $brands[0] : '';
 				$max   = 0;
 				foreach ( psb_eq_rows( $post_id ) as $r ) {
 					$max = max( $max, (int) $r['price'] );

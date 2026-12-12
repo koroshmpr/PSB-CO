@@ -116,15 +116,26 @@ function psb_eq_clean_row( $r, $kind ) {
 	$out['note']   = sanitize_text_field( (string) ( $r['note'] ?? '' ) );
 	$status        = sanitize_key( (string) ( $r['status'] ?? 'in' ) );
 	$out['status'] = isset( psb_eq_statuses()[ $status ] ) ? $status : 'in';
-	$out['price']  = (int) preg_replace( '/\D+/', '', psb_eq_latin( (string) ( $r['price'] ?? '' ) ) );
-	$was           = (int) preg_replace( '/\D+/', '', psb_eq_latin( (string) ( $r['was'] ?? '' ) ) );
-	$out['was']    = $out['price'] > 0 && $was > $out['price'] ? $was : 0; // struck price; the discount badge is computed from it.
+	list( $out['price'], $out['was'] ) = psb_eq_clean_price( $r['price'] ?? '', $r['was'] ?? '' );
 	$imgs          = $r['images'] ?? array();
 	$imgs          = is_array( $imgs ) ? $imgs : explode( ',', (string) $imgs );
 	$out['images'] = array_values( array_unique( array_filter( array_map( 'absint', $imgs ), static function ( $id ) {
 		return $id && wp_attachment_is_image( $id );
 	} ) ) ); // model photos (attachment IDs), shown next to the model in the table.
 	return $out;
+}
+
+/**
+ * Selling price + original price (toman) → [price, was]. `was` is kept only when it is really higher (= a discount);
+ * the percent is always computed from the two. Only an original price: that is the selling price.
+ */
+function psb_eq_clean_price( $price, $was ) {
+	$price = (int) preg_replace( '/\D+/', '', psb_eq_latin( (string) $price ) );
+	$was   = (int) preg_replace( '/\D+/', '', psb_eq_latin( (string) $was ) );
+	if ( ! $price ) {
+		return array( $was, 0 );
+	}
+	return array( $price, $was > $price ? $was : 0 );
 }
 
 /** Persian / Arabic digits → Latin. */
@@ -149,6 +160,8 @@ function psb_eq_sync_product( $id ) {
  * _psb_eq_src) keep everything already edited in the dashboard: only missing photos are added and rows
  * that do not exist yet are appended. With $update, the price / struck price of models that are in the package
  * are refreshed too, and products / categories marked "update" in catalog.json get the package texts.
+ * A product with "merge" (slugs of older one-brand items) takes their photos; when it is published the old ones become
+ * private and their URLs redirect to it. A row with "photos_of" (old slug) gets that item's photos as model photos.
  *
  * @return array log lines
  */
@@ -197,21 +210,29 @@ function psb_eq_import_zip( $zip_file, $status = 'draft', $update = false ) {
 		}
 	}
 
+	$by_src    = static function ( $slug ) {
+		$f = '' !== (string) $slug ? get_posts( array( 'post_type' => 'product', 'post_status' => 'any', 'meta_key' => '_psb_eq_src', 'meta_value' => sanitize_title( $slug ), 'fields' => 'ids', 'numberposts' => 1 ) ) : array(); // phpcs:ignore
+		return $f ? (int) $f[0] : 0;
+	};
+	$photos_of = static function ( $slug ) use ( $by_src ) {
+		$pr = wc_get_product( $by_src( $slug ) );
+		return $pr ? array_values( array_filter( array_map( 'intval', array_merge( array( $pr->get_image_id() ), $pr->get_gallery_image_ids() ) ) ) ) : array();
+	};
 	$log = array();
 	foreach ( $data['products'] as $p ) {
 		$kind  = sanitize_key( $p['kind'] ?? 'generic' );
 		$cat   = sanitize_key( $p['cat'] ?? $kind );
 		$slug  = sanitize_title( $p['slug'] ?? '' );
-		$found = $slug ? get_posts( array( 'post_type' => 'product', 'post_status' => 'any', 'meta_key' => '_psb_eq_src', 'meta_value' => $slug, 'fields' => 'ids', 'numberposts' => 1 ) ) : array(); // phpcs:ignore
+		$found = $by_src( $slug );
 		$new   = ! $found;
-		$prod  = $new ? new WC_Product_Simple() : wc_get_product( $found[0] );
+		$prod  = $new ? new WC_Product_Simple() : wc_get_product( $found );
 		if ( ! $prod ) {
 			continue;
 		}
 		if ( $new ) {
 			$prod->set_name( sanitize_text_field( $p['title'] ) );
 			$prod->set_slug( $slug );
-			$prod->set_status( in_array( $status, array( 'draft', 'publish' ), true ) ? $status : 'draft' );
+			$prod->set_status( 'draft' ); // published at the end, when rows and photos are complete.
 			$prod->set_short_description( sanitize_text_field( $p['short'] ?? '' ) );
 			$prod->set_description( wp_kses_post( $p['content'] ?? '' ) );
 			$prod->set_catalog_visibility( 'visible' );
@@ -226,11 +247,15 @@ function psb_eq_import_zip( $zip_file, $status = 'draft', $update = false ) {
 		}
 		$id = $prod->save();
 		if ( $texts ) {
+			update_post_meta( $id, '_psb_eq_brand', sanitize_text_field( $p['brand'] ?? '' ) );
 			update_post_meta( $id, '_psb_eq_series', sanitize_text_field( $p['series'] ?? '' ) );
 		}
 
 		$rows = array();
 		foreach ( (array) ( $p['rows'] ?? array() ) as $r ) {
+			if ( ! empty( $r['photos_of'] ) ) {
+				$r['images'] = $photos_of( $r['photos_of'] );
+			}
 			$rows[] = psb_eq_clean_row( $r, $kind );
 		}
 		if ( $new ) {
@@ -242,15 +267,25 @@ function psb_eq_import_zip( $zip_file, $status = 'draft', $update = false ) {
 			update_post_meta( $id, '_psb_eq_delivery', sanitize_text_field( $p['delivery'] ?? '' ) );
 			update_post_meta( $id, '_psb_eq_ill', sanitize_key( $p['illustration'] ?? '' ) );
 			update_post_meta( $id, '_psb_eq_rows', $rows );
+			foreach ( (array) ( $p['merge'] ?? array() ) as $m ) {
+				add_post_meta( $id, '_psb_eq_merge', sanitize_title( $m ) );
+			}
 		} else {
 			$old  = psb_eq_rows( $id );
 			$have = array_flip( wp_list_pluck( $old, 'key' ) );
 			foreach ( $rows as $r ) {
 				if ( ! isset( $have[ $r['key'] ] ) ) {
 					$old[] = $r;
-				} elseif ( $update && $r['price'] > 0 ) {
-					$old[ $have[ $r['key'] ] ]['price'] = $r['price'];
-					$old[ $have[ $r['key'] ] ]['was']   = $r['was'];
+				} elseif ( $update ) {
+					$o = &$old[ $have[ $r['key'] ] ];
+					if ( $r['price'] > 0 ) {
+						$o['price'] = $r['price'];
+						$o['was']   = $r['was'];
+					}
+					if ( empty( $o['brand'] ) && ! empty( $r['brand'] ) ) {
+						$o['brand'] = $r['brand'];
+					}
+					unset( $o );
 				}
 			}
 			if ( $texts ) { // package order (poles, then current); models that are not in the package stay at the end.
@@ -269,6 +304,10 @@ function psb_eq_import_zip( $zip_file, $status = 'draft', $update = false ) {
 		// Real warehouse photos: featured (og:image) + gallery («تصاویر واقعی»); only when the product has none yet.
 		$photos = array();
 		if ( ! get_post_thumbnail_id( $id ) ) {
+			foreach ( (array) ( $p['merge'] ?? array() ) as $m ) {
+				$photos = array_merge( $photos, $photos_of( $m ) );
+			}
+			$photos = array_values( array_unique( $photos ) );
 			foreach ( (array) ( $p['images'] ?? array() ) as $im ) {
 				$im  = basename( (string) $im );
 				$buf = $zip->getFromName( 'images/' . $im );
@@ -290,6 +329,9 @@ function psb_eq_import_zip( $zip_file, $status = 'draft', $update = false ) {
 			}
 		}
 		psb_eq_sync_product( $id );
+		if ( $new && 'publish' === $status ) {
+			wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ) ); // also makes the merged old items private.
+		}
 		$log[] = ( $new ? 'ساخته شد: ' : 'موجود بود (فقط ردیف‌ها/عکس‌های تازه اضافه شد): ' ) . $prod->get_name() . ' — ' . psb_fa_num( count( $rows ) ) . ' مدل' . ( $photos ? '، ' . psb_fa_num( count( $photos ) ) . ' عکس' : '' );
 	}
 	$zip->close();
@@ -321,7 +363,7 @@ add_action(
 
 /** All equipment products (any status), ordered by kind then title. */
 function psb_eq_all_products() {
-	return get_posts(
+	$all = get_posts(
 		array(
 			'post_type'   => 'product',
 			'post_status' => array( 'publish', 'draft', 'pending', 'private' ),
@@ -330,28 +372,29 @@ function psb_eq_all_products() {
 			'orderby'     => array( 'meta_value' => 'ASC', 'title' => 'ASC' ),
 		)
 	);
+	return array_values( array_filter( $all, static function ( $p ) { // old one-brand items that were merged into another one are left out.
+		return 'publish' === $p->post_status || ! psb_eq_merged_into( (string) get_post_meta( $p->ID, '_psb_eq_src', true ) );
+	} ) );
 }
 
-/** Save posted status/price arrays from the bulk table (eqp[pid][key][status|price|was]); rows that are not posted stay as they are. */
+/** Save changed models from the list screen: { pid: { key: { status, price, was } } }; everything else stays as it is. */
 function psb_eq_save_prices( $posted ) {
 	$changed = 0;
 	foreach ( (array) $posted as $pid => $rows_in ) {
 		$pid = absint( $pid );
-		if ( ! $pid || ! psb_eq_is( $pid ) || ! current_user_can( 'edit_post', $pid ) ) {
+		if ( ! $pid || ! is_array( $rows_in ) || ! psb_eq_is( $pid ) || ! current_user_can( 'edit_post', $pid ) ) {
 			continue;
 		}
 		$rows  = psb_eq_rows( $pid );
 		$dirty = false;
 		foreach ( $rows as &$r ) {
-			if ( ! isset( $rows_in[ $r['key'] ] ) ) {
+			$in = $rows_in[ $r['key'] ] ?? null;
+			if ( ! is_array( $in ) ) {
 				continue;
 			}
-			$in     = $rows_in[ $r['key'] ];
-			$status = sanitize_key( $in['status'] ?? $r['status'] );
-			$status = isset( psb_eq_statuses()[ $status ] ) ? $status : $r['status'];
-			$price  = (int) preg_replace( '/\D+/', '', psb_eq_latin( (string) ( $in['price'] ?? '' ) ) );
-			$was    = isset( $in['was'] ) ? (int) preg_replace( '/\D+/', '', psb_eq_latin( (string) $in['was'] ) ) : (int) $r['was'];
-			$was    = $price > 0 && $was > $price ? $was : 0;
+			$status              = sanitize_key( $in['status'] ?? $r['status'] );
+			$status              = isset( psb_eq_statuses()[ $status ] ) ? $status : $r['status'];
+			list( $price, $was ) = psb_eq_clean_price( $in['price'] ?? '', $in['was'] ?? '' );
 			if ( $status !== $r['status'] || $price !== (int) $r['price'] || $was !== (int) $r['was'] ) {
 				$r['status'] = $status;
 				$r['price']  = $price;
@@ -386,8 +429,18 @@ function psb_eq_admin_page() {
 				$msg = psb_ui_note( 'فایل ZIP انتخاب نشده است.', 'bad' );
 			}
 		} elseif ( 'save' === $act ) {
-			$n   = psb_eq_save_prices( isset( $_POST['eqp'] ) ? wp_unslash( $_POST['eqp'] ) : array() ); // phpcs:ignore -- sanitised per field.
-			$msg = psb_ui_note( psb_fa_num( $n ) . ' ردیف به‌روز شد.', 'ok', 'check' );
+			$n   = psb_eq_save_prices( json_decode( isset( $_POST['eqa_json'] ) ? (string) wp_unslash( $_POST['eqa_json'] ) : '', true ) ); // phpcs:ignore -- sanitised per field.
+			$msg = psb_ui_note( $n ? psb_fa_num( $n ) . ' مدل به‌روز شد.' : 'تغییری برای ذخیره نبود.', $n ? 'ok' : 'warn', 'check' );
+		} elseif ( 'publish' === $act && current_user_can( 'publish_products' ) ) {
+			$n   = 0;
+			$one = absint( $_POST['eqa_pid'] ?? 0 );
+			foreach ( psb_eq_all_products() as $p ) {
+				if ( 'draft' === $p->post_status && ( ! $one || $one === (int) $p->ID ) ) {
+					wp_update_post( array( 'ID' => $p->ID, 'post_status' => 'publish' ) );
+					++$n;
+				}
+			}
+			$msg = psb_ui_note( psb_fa_num( $n ) . ' کالا منتشر شد.', 'ok', 'check' );
 		} elseif ( 'route' === $act && current_user_can( 'manage_woocommerce' ) ) {
 			$in  = isset( $_POST['psb_eq_route'] ) ? (array) wp_unslash( $_POST['psb_eq_route'] ) : array(); // phpcs:ignore
 			$out = array();
@@ -409,60 +462,40 @@ function psb_eq_admin_page() {
 		}
 	}
 	$products = psb_eq_all_products();
-	$rows     = 0;
-	$in       = 0;
-	$priced   = 0;
-	$pub      = 0;
+	$sum      = array( 'rows' => 0, 'in' => 0, 'priced' => 0, 'off' => 0, 'pub' => 0 );
 	foreach ( $products as $p ) {
-		$s       = psb_eq_summary( $p->ID );
-		$rows   += $s['rows'];
-		$in     += $s['in'];
-		$priced += $s['priced'];
-		$pub    += 'publish' === $p->post_status ? 1 : 0;
+		foreach ( psb_eq_rows( $p->ID ) as $r ) {
+			++$sum['rows'];
+			$sum['in']     += 'in' === $r['status'] ? 1 : 0;
+			$sum['priced'] += $r['price'] ? 1 : 0;
+			$sum['off']    += $r['was'] ? 1 : 0;
+		}
+		$sum['pub'] += 'publish' === $p->post_status ? 1 : 0;
 	}
-	$root = psb_eq_root_term();
+	$drafts = count( $products ) - $sum['pub'];
+	$root   = psb_eq_root_term();
 
-	psb_ui_open( 'تجهیزات و قطعات برق', 'کالاهای موجود در انبار (کلید مینیاتوری، کلید گردان، ترمینال و …). همه اطلاعات هر کالا در صفحه ویرایش همان محصول، در جعبه «تجهیزات: مشخصات و مدل‌ها» قابل تغییر است.', ( $root ? '<a class="button" target="_blank" href="' . esc_url( get_term_link( $root ) ) . '">مشاهده در سایت</a> ' : '' ) . '<a class="button button-primary" href="' . esc_url( admin_url( 'post-new.php?post_type=product&psb_eq=1' ) ) . '">افزودن کالای تازه</a>' );
+	psb_ui_open( 'تجهیزات و قطعات برق', 'قیمت، تخفیف و موجودی همه مدل‌ها در یک صفحه. برای تغییر نام، مشخصات و عکس مدل‌ها «ویرایش» هر کالا را بزنید.', ( $root ? '<a class="button" target="_blank" href="' . esc_url( get_term_link( $root ) ) . '">مشاهده در سایت</a> ' : '' ) . '<a class="button button-primary" href="' . esc_url( admin_url( 'post-new.php?post_type=product&psb_eq=1' ) ) . '">افزودن کالای تازه</a>' );
 	echo $msg; // phpcs:ignore
 	psb_ui_tiles(
 		array(
-			array( 'کالاها', psb_fa_num( count( $products ) ), count( $products ) ? 'ok' : 'warn', psb_fa_num( $pub ) . ' منتشرشده' ),
-			array( 'مدل‌ها', psb_fa_num( $rows ), '', psb_fa_num( $in ) . ' موجود در انبار' ),
-			array( 'قیمت‌دار', psb_fa_num( $priced ), $priced ? 'ok' : '', $priced ? 'ستون قیمت در سایت نمایش داده می‌شود' : 'همه مدل‌ها «استعلامی» هستند' ),
+			array( 'کالاها', psb_fa_num( count( $products ) ), count( $products ) ? 'ok' : 'warn', psb_fa_num( $sum['pub'] ) . ' منتشرشده' . ( $drafts ? '، ' . psb_fa_num( $drafts ) . ' پیش‌نویس' : '' ) ),
+			array( 'مدل‌ها', psb_fa_num( $sum['rows'] ), '', psb_fa_num( $sum['in'] ) . ' موجود در انبار' ),
+			array( 'قیمت‌دار', psb_fa_num( $sum['priced'] ), $sum['priced'] ? 'ok' : '', psb_fa_num( $sum['rows'] - $sum['priced'] ) . ' مدل «استعلام قیمت»' ),
+			array( 'تخفیف‌دار', psb_fa_num( $sum['off'] ), '', 'قیمت خط‌خورده و درصد در سایت' ),
 		)
 	);
-	psb_ui_steps(
-		array(
-			array( 'افزودن یا ویرایش کالا', 'در «محصولات ← افزودن» یا ویرایش هر کالای این بخش، در جعبه «تجهیزات: مشخصات و مدل‌ها» نوع جدول، برند، تصویر خطی و ردیف مدل‌ها را تنظیم کنید و دسته «تجهیزات و قطعات برق» را بزنید.' ),
-			array( 'درج قیمت و وضعیت', 'قیمت هر مدل (تومان) و وضعیت آن را در جدول پایین یا در صفحه همان کالا وارد کنید. مدل بدون قیمت «استعلام قیمت» نشان داده می‌شود.' ),
-			array( 'دریافت استعلام', 'لیست استعلام بازدیدکننده با مدل و تعداد دقیق در «استعلام‌ها» ثبت و به بله و تلگرام فروش ارسال می‌شود.' ),
-		)
-	);
+	if ( $drafts && current_user_can( 'publish_products' ) ) {
+		echo '<form method="post" class="eqa-publish">';
+		wp_nonce_field( 'psb_eq_admin' );
+		echo '<input type="hidden" name="psb_eq_action" value="publish"><span>' . esc_html( psb_fa_num( $drafts ) . ' کالا پیش‌نویس است و در سایت دیده نمی‌شود.' ) . '</span><button class="button" onclick="return confirm(\'همه پیش‌نویس‌های این بخش منتشر شود؟\')">انتشار همه پیش‌نویس‌ها</button></form>';
+	}
 
-	psb_ui_card_open( 1, 'قیمت و وضعیت همه مدل‌ها', 'قیمت به تومان (ارقام فارسی هم پذیرفته می‌شود). خالی = «استعلام قیمت». اگر «قیمت اصلی» بیشتر از قیمت فروش باشد، در سایت خط‌خورده و با درصد تخفیف نشان داده می‌شود. «ناموجود» مدل را در سایت غیرفعال نشان می‌دهد. برای تغییر مشخصات، «ویرایش» هر کالا را بزنید.' );
+	psb_ui_card_open( 1, 'قیمت، تخفیف و موجودی', 'قیمت‌ها به تومان است. با وارد کردن درصد، قیمت فروش محاسبه می‌شود و برعکس. مدل بدون قیمت در سایت «استعلام قیمت» نشان داده می‌شود.' );
 	if ( ! $products ) {
 		echo psb_ui_note( 'هنوز کالایی در این بخش نیست. یک کالای تازه بسازید یا بسته درون‌ریزی را در بخش ۴ بارگذاری کنید.', 'warn' ); // phpcs:ignore
 	} else {
-		echo '<form method="post" data-eqp-form>';
-		wp_nonce_field( 'psb_eq_admin' );
-		echo '<input type="hidden" name="psb_eq_action" value="save">';
-		foreach ( $products as $p ) {
-			$kind = psb_eq_kind( $p->ID );
-			echo '<h3 style="margin:24px 0 8px">' . esc_html( get_the_title( $p ) ) . ' <small style="font-weight:400">(' . esc_html( 'publish' === $p->post_status ? 'منتشرشده' : 'پیش‌نویس' ) . ' · <a href="' . esc_url( get_edit_post_link( $p->ID ) ) . '">ویرایش</a> · <a target="_blank" href="' . esc_url( get_permalink( $p->ID ) ) . '">نمایش</a>)</small></h3>';
-			echo '<table class="widefat striped"><thead><tr><th>مدل</th><th style="width:160px">وضعیت</th><th style="width:180px">قیمت اصلی (خط‌خورده)</th><th style="width:180px">قیمت فروش (تومان)</th></tr></thead><tbody>';
-			foreach ( psb_eq_rows( $p->ID ) as $r ) {
-				$base = 'eqp[' . $p->ID . '][' . $r['key'] . ']';
-				echo '<tr><td dir="auto">' . esc_html( psb_eq_row_label( $kind, $r ) ) . '</td><td><select name="' . esc_attr( $base ) . '[status]">';
-				foreach ( psb_eq_statuses() as $k => $l ) {
-					echo '<option value="' . esc_attr( $k ) . '"' . selected( $r['status'], $k, false ) . '>' . esc_html( $l ) . '</option>';
-				}
-				echo '</select></td><td><input type="text" inputmode="numeric" dir="ltr" style="width:160px" name="' . esc_attr( $base ) . '[was]" value="' . esc_attr( $r['was'] ? number_format( $r['was'] ) : '' ) . '" placeholder="بدون تخفیف"></td><td><input type="text" inputmode="numeric" dir="ltr" style="width:160px" name="' . esc_attr( $base ) . '[price]" value="' . esc_attr( $r['price'] ? number_format( $r['price'] ) : '' ) . '" placeholder="استعلامی"></td></tr>';
-			}
-			echo '</tbody></table>';
-		}
-		echo '<p style="position:sticky;bottom:0;background:#fff;padding:12px 0;margin:0"><button class="button button-primary button-large">ذخیره قیمت‌ها و وضعیت‌ها</button></p></form>';
-		// Only edited rows are posted: hundreds of models would pass PHP's max_input_vars (1000) and be cut silently.
-		echo '<script>document.querySelector("[data-eqp-form]").addEventListener("submit",function(){this.querySelectorAll("tbody tr").forEach(function(tr){var f=[].slice.call(tr.querySelectorAll("input,select"));if(!f.some(function(i){return i.tagName==="SELECT"?!i.options[i.selectedIndex].defaultSelected:i.value!==i.defaultValue;}))f.forEach(function(i){i.disabled=true;});});});window.addEventListener("pageshow",function(){document.querySelectorAll("[data-eqp-form] :disabled").forEach(function(i){i.disabled=false;});});</script>';
+		psb_eq_list( $products );
 	}
 	psb_ui_card_close();
 
@@ -521,12 +554,31 @@ add_action(
 			'تجهیزات: مشخصات و مدل‌ها',
 			'psb_eq_box',
 			'product',
-			'normal',
+			$is ? 'psb_eq_top' : 'normal', // equipment items: right under the title, before the long description.
 			$is ? 'high' : 'low'
 		);
 		if ( ! $is ) {
 			add_filter( 'postbox_classes_product_psb-eq-box', static function ( $c ) { $c[] = 'closed'; return $c; } );
 		}
+	}
+);
+
+add_action(
+	'edit_form_after_title',
+	static function ( $post ) {
+		if ( 'product' === $post->post_type ) {
+			do_meta_boxes( null, 'psb_eq_top', $post );
+		}
+	},
+	20
+);
+
+// Equipment items: boxes that do not apply (Woo price / stock are set from the models, switchboard taxonomies) are hidden by equipment-admin.css.
+add_filter(
+	'admin_body_class',
+	static function ( $c ) {
+		$s = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		return $s && 'product' === $s->id && ( isset( $_GET['psb_eq'] ) || psb_eq_is( get_post() ) ) ? $c . ' psb-eq-product' : $c; // phpcs:ignore
 	}
 );
 
@@ -549,95 +601,215 @@ function psb_eq_illustrations() {
 	return $out;
 }
 
+/* Price / discount / model editor, shared by the product box and the list screen (css|js/equipment-admin.*). */
+
+add_action(
+	'admin_enqueue_scripts',
+	static function ( $hook ) {
+		$screen = get_current_screen();
+		if ( 'product_page_psb-equipment' !== $hook && ! ( $screen && 'product' === $screen->post_type && 'post' === $screen->base ) ) {
+			return;
+		}
+		list( $css, $cv ) = psb_eq_asset( 'css/equipment-admin.css' );
+		list( $js, $jv )  = psb_eq_asset( 'js/equipment-admin.js' );
+		wp_enqueue_style( 'psb-eq-admin', $css, array(), $cv );
+		wp_enqueue_script( 'psb-eq-admin', $js, array( 'jquery' ), $jv, true );
+	}
+);
+
+/** «۱۷۵٬۰۰۰ تا ۹۶۰٬۰۰۰ تومان». */
+function psb_eq_range_text( $rows ) {
+	$p = array_filter( array_column( $rows, 'price' ) );
+	if ( ! $p ) {
+		return 'استعلام قیمت';
+	}
+	$f = static function ( $n ) { return psb_fa_num( number_format( $n, 0, '.', '٬' ) ); };
+	return ( min( $p ) === max( $p ) ? $f( min( $p ) ) : $f( min( $p ) ) . ' تا ' . $f( max( $p ) ) ) . ' تومان';
+}
+
+/** Group tool of one product (or of the whole list): percent → every shown / selected model, remove, status. */
+function psb_eq_bulk_bar( $rows, $global = false ) {
+	$brands = array_filter( array_unique( array_column( $rows, 'brand' ) ) );
+	natcasesort( $brands );
+	?>
+	<div class="eqa-bar"<?php echo $global ? ' data-eqa-global' : ' data-eqa-tools'; ?>>
+		<?php if ( ! $global && count( $rows ) > 5 ) : ?>
+			<div class="eqa-find">
+				<input type="search" data-eqa-q placeholder="جستجوی مدل…" aria-label="جستجوی مدل">
+				<?php if ( count( $brands ) > 1 ) : ?>
+					<select data-eqa-brand aria-label="برند"><option value="">همه برندها</option><?php foreach ( $brands as $b ) { echo '<option>' . esc_html( $b ) . '</option>'; } ?></select>
+				<?php endif; ?>
+			</div>
+		<?php endif; ?>
+		<div class="eqa-bulk">
+			<b><?php echo $global ? 'تخفیف گروهی کالاهای نمایش‌داده‌شده' : 'تخفیف کل کالا'; ?></b>
+			<span class="eqa-pct"><input type="text" inputmode="numeric" dir="ltr" maxlength="3" data-eqa-pct aria-label="درصد تخفیف" placeholder="۰"><i>٪</i></span>
+			<button type="button" class="button" data-eqa-apply>اعمال روی <span data-eqa-scope></span></button>
+			<button type="button" class="button-link eqa-del" data-eqa-nooff>حذف تخفیف</button>
+			<?php if ( ! $global ) : ?>
+				<select data-eqa-setstatus aria-label="تغییر وضعیت گروهی"><option value="">تغییر وضعیت…</option><?php foreach ( psb_eq_statuses() as $k => $l ) { echo '<option value="' . esc_attr( $k ) . '">' . esc_html( $l ) . '</option>'; } ?></select>
+			<?php endif; ?>
+		</div>
+		<p class="eqa-msg" data-eqa-msg role="status" hidden></p>
+	</div>
+	<?php
+}
+
+/** Table of models. $full = with the spec columns (product box); otherwise only status and prices (list screen). */
+function psb_eq_rows_table( $kind, $rows, $full ) {
+	?>
+	<div class="eqa-scroll"><table class="eqa-table">
+		<thead><tr>
+			<th class="v-price eqa-c-sel"><input type="checkbox" data-eqa-all aria-label="انتخاب همه"></th>
+			<th class="v-price">مدل</th>
+			<?php if ( $full ) : ?>
+				<?php foreach ( psb_eq_all_columns() as $c => $l ) : ?>
+					<th class="v-spec" data-k="<?php echo esc_attr( implode( ' ', psb_eq_column_kinds( $c ) ) ); ?>"><?php echo esc_html( $l ); ?></th>
+				<?php endforeach; ?>
+				<th class="v-spec">توضیح</th><th class="v-spec">عکس</th>
+			<?php endif; ?>
+			<th class="v-price eqa-c-st">وضعیت</th><th class="v-price eqa-c-pr">قیمت اصلی</th><th class="v-price eqa-c-of">تخفیف</th><th class="v-price eqa-c-pr">قیمت فروش</th>
+			<?php if ( $full ) : ?><th class="v-spec"></th><?php endif; ?>
+		</tr></thead>
+		<tbody>
+			<?php
+			foreach ( $rows as $r ) {
+				psb_eq_row_html( $kind, $r, $full );
+			}
+			?>
+		</tbody>
+	</table></div>
+	<?php
+}
+
+/** One model row. Inputs have no name: equipment-admin.js posts them as JSON. */
+function psb_eq_row_html( $kind, $r, $full ) {
+	$r     = $r + array( 'key' => '', 'status' => 'in', 'price' => 0, 'was' => 0, 'note' => '', 'brand' => '', 'images' => array() );
+	$off   = psb_eq_off( $r );
+	$num   = static function ( $n ) { return $n ? number_format( (int) $n ) : ''; };
+	$label = psb_eq_row_label( $kind, $r );
+	?>
+	<tr data-key="<?php echo esc_attr( $r['key'] ); ?>" data-brand="<?php echo esc_attr( $r['brand'] ); ?>" class="<?php echo $off ? 'has-off' : ''; ?>">
+		<td class="v-price eqa-c-sel"><input type="checkbox" data-eqa-sel aria-label="انتخاب مدل"></td>
+		<td class="v-price eqa-c-name"><b data-eqa-label><?php echo '' !== $label ? psb_eq_val( $label ) : 'مدل تازه'; // phpcs:ignore -- escaped in helper ?></b><?php echo '' !== (string) $r['note'] ? '<small>' . psb_eq_val( $r['note'] ) . '</small>' : ''; // phpcs:ignore ?></td>
+		<?php if ( $full ) : ?>
+			<?php foreach ( psb_eq_all_columns() as $c => $l ) : ?>
+				<td class="v-spec" data-k="<?php echo esc_attr( implode( ' ', psb_eq_column_kinds( $c ) ) ); ?>" data-th="<?php echo esc_attr( $l ); ?>"><input type="text" dir="auto" data-f="<?php echo esc_attr( $c ); ?>" value="<?php echo esc_attr( $r[ $c ] ?? '' ); ?>" aria-label="<?php echo esc_attr( $l ); ?>"<?php echo 'brand' === $c ? ' list="eqa-brands"' : ''; ?><?php echo 'poles' === $c ? ' placeholder="۱ تا ۴"' : ''; ?>></td>
+			<?php endforeach; ?>
+			<td class="v-spec eqa-c-note" data-th="توضیح"><input type="text" dir="auto" data-f="note" value="<?php echo esc_attr( $r['note'] ); ?>" aria-label="توضیح"></td>
+			<td class="v-spec" data-th="عکس">
+				<?php $imgs = array_filter( array_map( 'absint', (array) $r['images'] ) ); ?>
+				<button type="button" class="eqa-pic" data-eqa-pick title="انتخاب عکس مدل" aria-label="انتخاب عکس مدل"><input type="hidden" data-f="images" value="<?php echo esc_attr( implode( ',', $imgs ) ); ?>"><span data-eqa-thumb><?php echo $imgs ? wp_get_attachment_image( reset( $imgs ), array( 40, 40 ) ) : '+'; // phpcs:ignore ?></span><em data-eqa-nimg<?php echo count( $imgs ) > 1 ? '' : ' hidden'; ?>><?php echo esc_html( psb_fa_num( count( $imgs ) ) ); ?></em></button>
+			</td>
+		<?php endif; ?>
+		<td class="v-price eqa-c-st" data-th="وضعیت"><select data-f="status" aria-label="وضعیت"><?php foreach ( psb_eq_statuses() as $k => $l ) { echo '<option value="' . esc_attr( $k ) . '"' . selected( $r['status'], $k, false ) . '>' . esc_html( $l ) . '</option>'; } ?></select></td>
+		<td class="v-price eqa-c-pr" data-th="قیمت اصلی"><input type="text" inputmode="numeric" dir="ltr" data-p="orig" value="<?php echo esc_attr( $num( $r['was'] ? $r['was'] : $r['price'] ) ); ?>" placeholder="استعلامی" aria-label="قیمت اصلی (تومان)"></td>
+		<td class="v-price eqa-c-of" data-th="تخفیف"><span class="eqa-pct"><input type="text" inputmode="numeric" dir="ltr" maxlength="3" data-p="off" value="<?php echo esc_attr( $off ? $off : '' ); ?>" placeholder="۰" aria-label="درصد تخفیف"><i>٪</i></span></td>
+		<td class="v-price eqa-c-pr" data-th="قیمت فروش"><input type="text" inputmode="numeric" dir="ltr" data-p="sale" value="<?php echo esc_attr( $num( $r['price'] ) ); ?>" placeholder="استعلامی" aria-label="قیمت فروش (تومان)"></td>
+		<?php if ( $full ) : ?>
+			<td class="v-spec eqa-c-act"><button type="button" class="button-link" data-eqa-copy>کپی</button><button type="button" class="button-link eqa-del" data-eqa-rm>حذف</button></td>
+		<?php endif; ?>
+	</tr>
+	<?php
+}
+
+/** List screen: every item as a collapsible group, with search, category filter and a discount tool for all shown items. */
+function psb_eq_list( $products ) {
+	$cats = array();
+	foreach ( function_exists( 'psb_eq_root_term' ) && psb_eq_root_term() ? get_terms( array( 'taxonomy' => 'product_cat', 'parent' => psb_eq_root_term()->term_id, 'hide_empty' => false ) ) : array() as $t ) {
+		$cats[ $t->term_id ] = $t->name;
+	}
+	echo '<form method="post" class="psb-eqa" data-eqa="list" data-view="price">';
+	wp_nonce_field( 'psb_eq_admin' );
+	echo '<input type="hidden" name="psb_eq_action" value="save"><input type="hidden" name="eqa_json" data-eqa-json value="">';
+	echo '<div class="eqa-filter"><input type="search" data-eqa-pq placeholder="جستجوی کالا، برند یا مدل…" aria-label="جستجو"><select data-eqa-cat aria-label="دسته"><option value="">همه دسته‌ها</option>';
+	foreach ( $cats as $id => $n ) {
+		echo '<option value="' . esc_attr( $id ) . '">' . esc_html( $n ) . '</option>';
+	}
+	echo '</select><select data-eqa-only aria-label="نمایش"><option value="">همه کالاها</option><option value="off">تخفیف‌دار</option><option value="nooff">بدون تخفیف</option><option value="noprice">دارای مدل بدون قیمت</option><option value="draft">پیش‌نویس</option></select><span class="eqa-found" data-eqa-found></span></div>';
+	psb_eq_bulk_bar( array(), true );
+	foreach ( $products as $p ) {
+		$rows = psb_eq_rows( $p->ID );
+		$kind = psb_eq_kind( $p->ID );
+		$pub  = 'publish' === $p->post_status;
+		$tids = wp_get_post_terms( $p->ID, 'product_cat', array( 'fields' => 'ids' ) );
+		echo '<details class="eqa-item" data-eqa-group data-pid="' . esc_attr( $p->ID ) . '" data-cats="' . esc_attr( implode( ' ', is_wp_error( $tids ) ? array() : $tids ) ) . '" data-draft="' . ( $pub ? '' : '1' ) . '" data-title="' . esc_attr( get_the_title( $p ) ) . '"><summary>';
+		echo '<img src="' . esc_url( psb_placeholder_url( psb_placeholder_key( $p->ID ), 'webp' ) ) . '" alt="" width="44" height="44" loading="lazy"><span class="eqa-item-t"><b>' . psb_lat( get_the_title( $p ) ) . '</b><small>' . psb_eq_val( psb_eq_brand_line( $p->ID ) ) . '</small></span>'; // phpcs:ignore -- escaped in helpers
+		echo '<span class="eqa-item-s" data-eqa-sum></span>' . ( $pub ? '' : psb_ui_pill( 'پیش‌نویس', 'warn' ) ); // phpcs:ignore
+		echo '<span class="eqa-item-a"><a href="' . esc_url( get_edit_post_link( $p->ID ) ) . '">ویرایش</a><a target="_blank" href="' . esc_url( $pub ? get_permalink( $p->ID ) : get_preview_post_link( $p->ID ) ) . '">نمایش</a></span></summary><div class="eqa-item-b">';
+		psb_eq_bulk_bar( $rows );
+		psb_eq_rows_table( $kind, $rows, false );
+		echo '</div></details>';
+	}
+	echo '<p class="eqa-none" data-eqa-none hidden>کالایی با این جستجو پیدا نشد.</p>';
+	echo '<div class="eqa-save"><span data-eqa-dirty>تغییری ثبت نشده است.</span><button class="button button-primary" data-eqa-submit disabled>ذخیره تغییرات</button></div></form>';
+}
+
 function psb_eq_box( $post ) {
 	wp_nonce_field( 'psb_eq_box', 'psb_eq_box_nonce' );
 	wp_enqueue_media();
-	$is    = psb_eq_is( $post );
-	$kind  = $is ? psb_eq_kind( $post->ID ) : 'mcb';
-	$rows  = $is ? psb_eq_rows( $post->ID ) : array();
-	$kinds = psb_eq_kinds();
-	$meta  = static function ( $k, $def = '' ) use ( $post, $is ) {
-		$v = (string) get_post_meta( $post->ID, '_psb_eq_' . $k, true );
-		return $is ? $v : $def;
+	$is   = psb_eq_is( $post );
+	$on   = $is || isset( $_GET['psb_eq'] ); // phpcs:ignore
+	$kind = $is ? psb_eq_kind( $post->ID ) : 'generic';
+	$rows = $is ? psb_eq_rows( $post->ID ) : array();
+	$ill  = $is ? (string) get_post_meta( $post->ID, '_psb_eq_ill', true ) : '';
+	$meta = static function ( $k ) use ( $post, $is ) {
+		return $is ? (string) get_post_meta( $post->ID, '_psb_eq_' . $k, true ) : psb_eq_text( $k );
 	};
+	$brands = array();
+	foreach ( $on ? psb_eq_all_products() : array() as $p ) {
+		$brands = array_merge( $brands, psb_eq_brands( $p->ID ) );
+	}
+	$brands = array_unique( $brands );
+	natcasesort( $brands );
+	$draft = 'publish' !== $post->post_status;
 	?>
-	<style>
-	.psb-eqb label.top{display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:12px}
-	.psb-eqb .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0}
-	.psb-eqb .grid label{display:grid;gap:4px;font-weight:600}
-	.psb-eqb table input[type=text]{width:100%;min-width:70px}
-	.psb-eqb table td{vertical-align:middle}
-	.psb-eqb .rm{color:#b32d2e}
-	.psb-eqb[data-off] .body{display:none}
-	.psb-eqb .kindcols [data-k]{display:none}
-	</style>
-	<div class="psb-eqb" dir="rtl" <?php echo $is ? '' : 'data-off'; ?>>
-		<label class="top"><input type="checkbox" name="psb_eq_on" value="1" <?php checked( $is || isset( $_GET['psb_eq'] ) ); // phpcs:ignore ?> onchange="this.closest('.psb-eqb').toggleAttribute('data-off',!this.checked)"> این محصول یک کالای «تجهیزات و قطعات برق» است (صفحه با جدول مدل‌ها و لیست استعلام)</label>
-		<div class="body">
-			<p class="description">دسته «تجهیزات و قطعات برق» و زیر‌دسته مناسب را هم در جعبه «دسته‌ها» بزنید. عنوان، معرفی کوتاه و توضیح کامل همان فیلدهای معمول محصول‌اند.</p>
-			<div class="grid">
-				<label>نوع جدول
-					<select name="psb_eq[kind]" data-eq-kind>
-						<?php foreach ( $kinds as $k => $l ) : ?>
+	<div class="psb-eqa psb-eqa--box" dir="rtl" data-eqa="box" data-view="<?php echo $rows ? 'price' : 'spec'; ?>"<?php echo $on ? '' : ' data-off'; ?>>
+		<label class="eqa-on"><input type="checkbox" name="psb_eq_on" value="1" <?php checked( $on ); ?> data-eqa-on> این محصول در بخش «تجهیزات و قطعات برق» است (صفحه با جدول مدل‌ها و لیست استعلام)</label>
+		<div class="eqa-body">
+			<input type="hidden" name="psb_eq_rows_json" data-eqa-json value="">
+			<datalist id="eqa-brands"><?php foreach ( $brands as $b ) { echo '<option value="' . esc_attr( $b ) . '">'; } ?></datalist>
+			<div class="eqa-top">
+				<div class="eqa-tabs" role="tablist">
+					<button type="button" role="tab" data-eqa-tab="price">قیمت و تخفیف</button>
+					<button type="button" role="tab" data-eqa-tab="spec">مدل‌ها و مشخصات</button>
+					<button type="button" role="tab" data-eqa-tab="item">تنظیمات کالا</button>
+				</div>
+				<span class="eqa-item-s" data-eqa-sum></span>
+			</div>
+			<div class="v-item eqa-settings">
+				<div class="eqa-ill"><span data-eqa-illimg><?php echo $ill ? '<img src="' . esc_url( psb_placeholder_url( $ill, 'webp' ) ) . '" alt="">' : ''; ?></span>
+					<label>تصویر خطی کالا
+						<select name="psb_eq[ill]" data-eqa-ill data-base="<?php echo esc_url( get_template_directory_uri() . '/images/placeholders/' ); ?>">
+							<option value="">تصویر عمومی</option>
+							<?php foreach ( psb_eq_illustrations() as $k => $l ) : ?>
+								<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $ill, $k ); ?>><?php echo esc_html( $l ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</label>
+				</div>
+				<label>نوع جدول مدل‌ها
+					<select name="psb_eq[kind]" data-eqa-kind>
+						<?php foreach ( psb_eq_kinds() as $k => $l ) : ?>
 							<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $kind, $k ); ?>><?php echo esc_html( $l ); ?></option>
 						<?php endforeach; ?>
 					</select>
+					<small>ستون‌های جدول را تعیین می‌کند. با تغییر آن، ستون‌هایی که در نوع تازه نیستند ذخیره نمی‌شوند.</small>
 				</label>
-				<label>برند <input type="text" name="psb_eq[brand]" value="<?php echo esc_attr( $meta( 'brand' ) ); ?>" dir="auto"></label>
-				<label>سری <input type="text" name="psb_eq[series]" value="<?php echo esc_attr( $meta( 'series' ) ); ?>" dir="auto"></label>
-				<label>تصویر خطی
-					<select name="psb_eq[ill]">
-						<option value="">تصویر عمومی</option>
-						<?php foreach ( psb_eq_illustrations() as $k => $l ) : ?>
-							<option value="<?php echo esc_attr( $k ); ?>" <?php selected( $meta( 'ill' ), $k ); ?>><?php echo esc_html( $l ); ?></option>
-						<?php endforeach; ?>
-					</select>
-				</label>
-				<label>وضعیت کالا <input type="text" name="psb_eq[condition]" value="<?php echo esc_attr( $meta( 'condition', psb_eq_text( 'condition' ) ) ); ?>"></label>
-				<label>شرایط تحویل <input type="text" name="psb_eq[delivery]" value="<?php echo esc_attr( $meta( 'delivery', psb_eq_text( 'delivery' ) ) ); ?>"></label>
+				<label class="eqa-wide">معرفی کوتاه (زیر عنوان صفحه و در نتایج جستجو) <textarea name="psb_eq[short]" rows="2"><?php echo esc_textarea( $post->post_excerpt ); ?></textarea></label>
+				<label>وضعیت کالا <input type="text" name="psb_eq[condition]" value="<?php echo esc_attr( $meta( 'condition' ) ); ?>"></label>
+				<label>شرایط تحویل <input type="text" name="psb_eq[delivery]" value="<?php echo esc_attr( $meta( 'delivery' ) ); ?>"></label>
+				<p class="eqa-hint">نام محصول فقط نام کالا باشد، مانند «ترمینال ریلی»؛ برند، سایز و مشخصات در «مدل‌ها و مشخصات» وارد می‌شود. توضیح کامل، «تصویر محصول» و «گالری» همان فیلدهای معمول این صفحه‌اند. دسته مناسب زیر «تجهیزات و قطعات برق» را هم انتخاب کنید.</p>
 			</div>
-			<p class="description">عکس‌های واقعی کالا: «تصویر شاخص» و «گالری تصاویر محصول». در صفحه کالا، بالای صفحه تصویر خطی و پایین آن «تصاویر واقعی» نمایش داده می‌شود.</p>
-			<h4 style="margin:18px 0 6px">مدل‌ها</h4>
-			<table class="widefat striped kindcols" data-eq-rows>
-				<thead><tr>
-					<?php foreach ( psb_eq_all_columns() as $c => $l ) : ?>
-						<th data-k="<?php echo esc_attr( implode( ' ', psb_eq_column_kinds( $c ) ) ); ?>"><?php echo esc_html( $l ); ?></th>
-					<?php endforeach; ?>
-					<th>توضیح</th><th style="width:150px">عکس مدل</th><th style="width:140px">وضعیت</th><th style="width:120px">قیمت اصلی (خط‌خورده)</th><th style="width:120px">قیمت فروش (تومان)</th><th style="width:40px"></th>
-				</tr></thead>
-				<tbody>
-					<?php
-					foreach ( $rows ? $rows : array( array( 'key' => '', 'status' => 'in', 'price' => 0 ) ) as $i => $r ) {
-						psb_eq_box_row( $i, $r );
-					}
-					?>
-				</tbody>
-			</table>
-			<template data-eq-tpl><?php psb_eq_box_row( '__i__', array( 'key' => '', 'status' => 'in', 'price' => 0 ) ); ?></template>
-			<p><button type="button" class="button" data-eq-addrow>+ افزودن مدل</button></p>
+			<div data-eqa-group data-pid="<?php echo esc_attr( $post->ID ); ?>">
+				<div class="v-price"><?php psb_eq_bulk_bar( $rows ); ?></div>
+				<div class="v-price v-spec"><?php psb_eq_rows_table( $kind, $rows ? $rows : array( array( 'key' => '' ) ), true ); ?></div>
+				<template data-eqa-tpl><?php psb_eq_row_html( $kind, array( 'key' => '' ), true ); ?></template>
+				<p class="v-spec eqa-add"><button type="button" class="button" data-eqa-addrow>افزودن مدل</button></p>
+			</div>
+			<div class="eqa-save"><span data-eqa-dirty>تغییری ثبت نشده است.</span><button type="button" class="button button-primary" data-eqa-submit="<?php echo $draft ? '#save-post' : '#publish'; ?>" disabled><?php echo $draft ? 'ذخیره پیش‌نویس' : 'ذخیره تغییرات'; ?></button></div>
 		</div>
 	</div>
-	<script>
-	(function(){
-		var box=document.querySelector('.psb-eqb'); if(!box) return;
-		var sel=box.querySelector('[data-eq-kind]'), table=box.querySelector('[data-eq-rows]'), n=table.tBodies[0].rows.length+1;
-		function cols(){var k=sel.value;table.querySelectorAll('[data-k]').forEach(function(c){c.style.display=(' '+c.getAttribute('data-k')+' ').indexOf(' '+k+' ')>-1?'table-cell':'none';});}
-		sel.addEventListener('change',cols); cols();
-		box.querySelector('[data-eq-addrow]').addEventListener('click',function(){var t=box.querySelector('[data-eq-tpl]').innerHTML.replace(/__i__/g,'n'+(n++));table.tBodies[0].insertAdjacentHTML('beforeend',t);cols();});
-		table.addEventListener('click',function(e){var b=e.target.closest('[data-eq-rm]');if(b&&confirm('این مدل حذف شود؟'))b.closest('tr').remove();});
-		// Model photos: WordPress media library, several images per model.
-		table.addEventListener('click',function(e){
-			var b=e.target.closest('[data-eq-pick]'); if(!b||!window.wp||!wp.media) return; e.preventDefault();
-			var box=b.closest('[data-eq-imgs]'), inp=box.querySelector('input'), th=box.querySelector('[data-eq-thumbs]');
-			var f=wp.media({title:'عکس‌های این مدل',button:{text:'ثبت عکس‌ها'},library:{type:'image'},multiple:'add'});
-			f.on('open',function(){var sel=f.state().get('selection');(inp.value?inp.value.split(','):[]).forEach(function(id){var a=wp.media.attachment(id);a.fetch();sel.add(a);});});
-			f.on('select',function(){var items=f.state().get('selection').toJSON();inp.value=items.map(function(a){return a.id;}).join(',');
-				th.innerHTML=items.map(function(a){var u=(a.sizes&&a.sizes.thumbnail?a.sizes.thumbnail.url:a.url);return '<img src="'+u+'" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:4px">';}).join('');
-				b.textContent=items.length?'ویرایش':'افزودن عکس';});
-			f.open();
-		});
-	})();
-	</script>
 	<?php
 }
 
@@ -665,28 +837,6 @@ function psb_eq_column_kinds( $col ) {
 	return $out;
 }
 
-/** One editable row in the product box. */
-function psb_eq_box_row( $i, $r ) {
-	$n = 'psb_eq_rows[' . $i . ']';
-	echo '<tr><input type="hidden" name="' . esc_attr( $n ) . '[key]" value="' . esc_attr( $r['key'] ?? '' ) . '">';
-	foreach ( psb_eq_all_columns() as $c => $l ) {
-		echo '<td data-k="' . esc_attr( implode( ' ', psb_eq_column_kinds( $c ) ) ) . '"><input type="text" dir="auto" name="' . esc_attr( $n . '[' . $c . ']' ) . '" value="' . esc_attr( $r[ $c ] ?? '' ) . '"' . ( 'poles' === $c ? ' placeholder="۱ تا ۴"' : '' ) . '></td>';
-	}
-	$imgs  = array_filter( array_map( 'absint', (array) ( $r['images'] ?? array() ) ) );
-	$thumbs = '';
-	foreach ( $imgs as $iid ) {
-		$thumbs .= wp_get_attachment_image( $iid, array( 40, 40 ), false, array( 'style' => 'width:32px;height:32px;object-fit:cover;border-radius:4px' ) );
-	}
-	echo '<td><input type="text" dir="auto" name="' . esc_attr( $n ) . '[note]" value="' . esc_attr( $r['note'] ?? '' ) . '"></td>';
-	echo '<td><div data-eq-imgs style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><input type="hidden" name="' . esc_attr( $n ) . '[images]" value="' . esc_attr( implode( ',', $imgs ) ) . '"><span data-eq-thumbs style="display:flex;gap:3px;flex-wrap:wrap">' . $thumbs . '</span><button type="button" class="button button-small" data-eq-pick>' . ( $imgs ? 'ویرایش' : 'افزودن عکس' ) . '</button></div></td>'; // phpcs:ignore -- attachment markup.
-	echo '<td><select name="' . esc_attr( $n ) . '[status]">';
-	foreach ( psb_eq_statuses() as $k => $l ) {
-		echo '<option value="' . esc_attr( $k ) . '"' . selected( $r['status'] ?? 'in', $k, false ) . '>' . esc_html( $l ) . '</option>';
-	}
-	echo '</select></td><td><input type="text" inputmode="numeric" dir="ltr" name="' . esc_attr( $n ) . '[was]" value="' . esc_attr( ! empty( $r['was'] ) ? number_format( (int) $r['was'] ) : '' ) . '" placeholder="بدون تخفیف"></td><td><input type="text" inputmode="numeric" dir="ltr" name="' . esc_attr( $n ) . '[price]" value="' . esc_attr( ! empty( $r['price'] ) ? number_format( (int) $r['price'] ) : '' ) . '" placeholder="استعلامی"></td>';
-	echo '<td><button type="button" class="button-link rm" data-eq-rm aria-label="حذف">✕</button></td></tr>';
-}
-
 add_action(
 	'save_post_product',
 	static function ( $post_id ) {
@@ -707,20 +857,30 @@ add_action(
 		$kind = sanitize_key( $in['kind'] ?? 'mcb' );
 		$kind = isset( psb_eq_kinds()[ $kind ] ) ? $kind : 'generic';
 		update_post_meta( $post_id, '_psb_eq_kind', $kind );
-		foreach ( array( 'brand', 'series', 'condition', 'delivery' ) as $k ) {
+		foreach ( array( 'condition', 'delivery' ) as $k ) {
 			update_post_meta( $post_id, '_psb_eq_' . $k, sanitize_text_field( (string) ( $in[ $k ] ?? '' ) ) );
+		}
+		if ( isset( $in['short'] ) && sanitize_textarea_field( $in['short'] ) !== get_post_field( 'post_excerpt', $post_id, 'raw' ) ) {
+			wp_update_post( wp_slash( array( 'ID' => $post_id, 'post_excerpt' => sanitize_textarea_field( $in['short'] ) ) ) );
 		}
 		$ill = sanitize_key( (string) ( $in['ill'] ?? '' ) );
 		update_post_meta( $post_id, '_psb_eq_ill', isset( psb_eq_illustrations()[ $ill ] ) ? $ill : '' );
+		// All models come as one JSON field (hundreds of inputs would pass PHP's max_input_vars). No JSON = the script did not run: keep the saved models.
+		$posted = json_decode( isset( $_POST['psb_eq_rows_json'] ) ? (string) wp_unslash( $_POST['psb_eq_rows_json'] ) : '', true ); // phpcs:ignore -- sanitised in psb_eq_clean_row().
+		if ( ! is_array( $posted ) ) {
+			psb_eq_sync_product( $post_id );
+			$busy = false;
+			return;
+		}
 		$rows = array();
 		$seen = array();
-		foreach ( isset( $_POST['psb_eq_rows'] ) ? (array) wp_unslash( $_POST['psb_eq_rows'] ) : array() as $r ) { // phpcs:ignore -- sanitised in psb_eq_clean_row().
+		foreach ( $posted as $r ) {
 			if ( ! is_array( $r ) ) {
 				continue;
 			}
-			$vals = array_filter( array_map( 'trim', array_intersect_key( $r, psb_eq_columns( $kind ) ) ), 'strlen' );
-			if ( ! $vals ) {
-				continue; // empty row.
+			$vals = array_filter( array_map( 'trim', array_map( 'strval', array_intersect_key( $r, psb_eq_columns( $kind ) + array( 'note' => 1, 'price' => 1, 'was' => 1 ) ) ) ), 'strlen' );
+			if ( ! $vals && empty( $r['key'] ) ) {
+				continue; // empty new row.
 			}
 			$row = psb_eq_clean_row( $r, $kind );
 			if ( isset( $seen[ $row['key'] ] ) ) {
