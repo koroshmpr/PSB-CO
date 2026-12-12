@@ -535,3 +535,13 @@ html.eq-lock { overflow: hidden; }
 	.eq-table thead th:last-child { border-start-end-radius: 7px; }
 	.eq-table tbody tr:last-child td { border-bottom: 0; }
 }
+/* Discounted models: struck reference price + red percent badge over the selling price. */
+.eq-price { display: inline-grid; gap: .1rem; justify-items: start; line-height: 1.6; }
+.eq-price-was { display: inline-flex; align-items: center; gap: .4rem; font-size: .75rem; font-weight: 400; color: var(--eq-meta); }
+.eq-price-was s { text-decoration-thickness: 1px; }
+.eq-off { display: inline-flex; align-items: center; padding: 0 .4rem; border-radius: 999px; background: var(--eq-red); color: #fff; font-size: .6875rem; font-weight: 700; line-height: 1.7; white-space: nowrap; }
+.eq-card-media { position: relative; }
+.eq-card-off { position: absolute; inset-block-start: .6rem; inset-inline-start: .6rem; z-index: 1; font-size: .75rem; padding-inline: .55rem; }
+@media (width < 80rem) { .eq-price { justify-items: end; } }
+@media (width < 80rem) { .eq-table td.is-empty { display: none; } } /* model cards: no «—» lines */
+@media (width < 40rem) { .eq-card-off { inset-block-start: .4rem; inset-inline-start: .4rem; font-size: .625rem; padding-inline: .4rem; } }

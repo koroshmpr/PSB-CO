@@ -19,6 +19,7 @@ define( 'PSB_EQ_ROOT', 'electrical-equipment' );
 
 require __DIR__ . '/admin.php';
 require __DIR__ . '/frontend.php';
+require __DIR__ . '/stock-import-once.php'; // one-time live import of the 2026-12 stock list (remove after use)
 
 /** Table types (kind => label). The columns of each are in psb_eq_columns(). */
 function psb_eq_kinds() {
@@ -26,11 +27,14 @@ function psb_eq_kinds() {
 		'mcb'      => 'کلید مینیاتوری',
 		'rotary'   => 'کلید گردان',
 		'terminal' => 'ترمینال',
+		'breaker'  => 'کلید اتوماتیک',
+		'contactor' => 'کنتاکتور و کنتاکت کمکی',
+		'overload' => 'بی‌متال و کلید حرارتی (رنج)',
 		'generic'  => 'عمومی (مدل، شرح، مشخصات)',
 	);
 }
 
-/** Column definitions per kind: key => label. */
+/** Column definitions per kind: key => label. On the item page a column that is empty in every row is hidden. */
 function psb_eq_columns( $kind ) {
 	$cols = array(
 		'mcb'      => array(
@@ -40,6 +44,7 @@ function psb_eq_columns( $kind ) {
 			'curve'   => 'منحنی',
 			'ka'      => 'قدرت قطع',
 			'volt'    => 'ولتاژ',
+			'brand'   => 'برند',
 		),
 		'rotary'   => array(
 			'desc'    => 'نوع',
@@ -48,13 +53,34 @@ function psb_eq_columns( $kind ) {
 			'series'  => 'سری',
 		),
 		'terminal' => array(
-			'size' => 'سایز',
-			'code' => 'کد',
+			'size'  => 'سایز',
+			'code'  => 'کد',
+			'brand' => 'برند',
+		),
+		'breaker'  => array(
+			'desc'    => 'نوع',
+			'current' => 'جریان نامی',
+			'poles'   => 'قطب',
+			'spec'    => 'مشخصات',
+			'brand'   => 'برند',
+		),
+		'contactor' => array(
+			'desc'     => 'نوع',
+			'power'    => 'توان',
+			'contacts' => 'کنتاکت',
+			'coil'     => 'بوبین',
+			'brand'    => 'برند',
+		),
+		'overload' => array(
+			'range' => 'رنج تنظیم',
+			'desc'  => 'نوع',
+			'brand' => 'برند',
 		),
 		'generic'  => array(
 			'code' => 'مدل / کد',
 			'desc' => 'شرح',
 			'spec' => 'مشخصات',
+			'brand' => 'برند',
 		),
 	);
 	return isset( $cols[ $kind ] ) ? $cols[ $kind ] : $cols['generic'];
@@ -89,9 +115,25 @@ function psb_eq_rows( $id ) {
 		}
 		$r['status'] = isset( $r['status'], psb_eq_statuses()[ $r['status'] ] ) ? $r['status'] : 'order';
 		$r['price']  = isset( $r['price'] ) ? max( 0, (int) $r['price'] ) : 0;
+		$r['was']    = isset( $r['was'] ) && $r['price'] > 0 && (int) $r['was'] > $r['price'] ? (int) $r['was'] : 0; // reference price, only when really higher.
 		$out[]       = $r;
 	}
 	return $out;
+}
+
+/** Discount of a row in whole percent (0 = none). */
+function psb_eq_off( $r ) {
+	return ! empty( $r['was'] ) && ! empty( $r['price'] ) && $r['was'] > $r['price'] ? (int) round( 100 - 100 * $r['price'] / $r['was'] ) : 0;
+}
+
+/** Price cell: struck reference price + discount badge above the price, or the plain price. */
+function psb_eq_price_html( $r ) {
+	$off = psb_eq_off( $r );
+	$now = esc_html( psb_eq_price_text( $r['price'] ) );
+	if ( ! $off ) {
+		return $now;
+	}
+	return '<span class="eq-price"><span class="eq-price-was"><span class="sr-only">قیمت اصلی</span><s>' . esc_html( psb_fa_num( number_format( $r['was'], 0, '.', '٬' ) ) ) . '</s><span class="eq-off"><span class="sr-only">تخفیف</span>' . esc_html( psb_fa_num( $off ) ) . '٪</span></span><span class="eq-price-now"><span class="sr-only">قیمت با تخفیف</span>' . $now . '</span></span>';
 }
 
 /** One row by key. */
@@ -141,10 +183,13 @@ function psb_eq_row_label( $kind, $row ) {
 		$p[] = $row['size'] ?? '';
 		$p[] = $row['code'] ?? '';
 	} else {
-		$p[] = $row['code'] ?? '';
-		$p[] = $row['desc'] ?? '';
-		$p[] = $row['spec'] ?? '';
+		foreach ( array_keys( psb_eq_columns( $kind ) ) as $c ) {
+			if ( 'brand' !== $c ) {
+				$p[] = psb_eq_cell( $kind, $row, $c );
+			}
+		}
 	}
+	$p[] = $row['brand'] ?? ''; // set only on pages that mix several brands.
 	return implode( '، ', array_filter( array_map( 'trim', $p ), 'strlen' ) );
 }
 
@@ -154,7 +199,12 @@ function psb_eq_val( $v ) {
 	if ( '' !== $v && ! preg_match( '/[\x{0600}-\x{06FF}]/u', $v ) ) {
 		return '<bdi class="lat" dir="ltr">' . esc_html( $v ) . '</bdi>';
 	}
-	return psb_eq_switch_codes( psb_lat( $v ) );
+	// Persian text with values inside («تک‌پل، 20A», «ولت‌متر آنالوگ 0–500V»): each value is one LTR run too.
+	$out = '';
+	foreach ( preg_split( '/((?<![\p{L}\p{N}])\d[\d.,\/×–\-]*[A-Za-z][A-Za-z0-9²]*)/u', $v, -1, PREG_SPLIT_DELIM_CAPTURE ) as $i => $part ) {
+		$out .= $i % 2 ? '<bdi class="lat" dir="ltr">' . esc_html( $part ) . '</bdi>' : ( preg_match( '/^\s/u', $part ) ? ' ' : '' ) . psb_eq_switch_codes( psb_lat( $part ) ) . ( preg_match( '/\S\s$/u', $part ) ? ' ' : '' ); // psb_lat() trims.
+	}
+	return $out;
 }
 
 /** Switch position codes inside Persian text — «(0-I)», «I-0-II», «0-Y-Δ» — as one LTR run with Latin digits. */
@@ -183,12 +233,19 @@ function psb_eq_sentences( $text, $max = 230 ) {
 	return $out;
 }
 
+/** All brands of an item: its own brand + the brands of its models (pages that mix several brands). */
+function psb_eq_brands( $id ) {
+	$b = array_merge( array( (string) get_post_meta( $id, '_psb_eq_brand', true ) ), array_column( psb_eq_rows( $id ), 'brand' ) );
+	return array_values( array_unique( array_filter( array_map( 'trim', array_map( 'strval', $b ) ), 'strlen' ) ) );
+}
+
 /** Persian spellings of brand names (search). */
 function psb_eq_brand_aliases( $brand ) {
 	$map = array(
 		'aeg' => 'آ ای جی آاگ', 'legrand' => 'لگراند لوگراند', 'moeller' => 'مولر موئلر', 'merlin gerin' => 'مرلین ژرن مرلین گرین',
 		'schrack' => 'شراک', 'busch' => 'بوش بوش یگر', 'goldstar' => 'گلداستار گلد استار ال جی', 'kopp' => 'کوپ', 'neptun' => 'نپتون',
-		'eti' => 'ای تی آی اتی', 'ega' => 'ای جی ای', 'unelec' => 'یونلک', 'izlake' => 'ایزلیک', 'f&g' => 'اف اند جی', 'الکترا' => 'elektra electra',
+		'eti' => 'ای تی آی اتی', 'ega' => 'ای جی ای', 'unelec' => 'یونلک', 'izlake' => 'ایزلیک', 'f&g' => 'اف اند جی',
+		'telemecanique' => 'تله مکانیک', 'schneider electric' => 'اشنایدر', 'siemens' => 'زیمنس', 'omron' => 'امرن', 'iskra' => 'ایسکرا', 'ganz' => 'گانز', 'abb' => 'ا ب ب', 'kaleporselen' => 'کاله پرسلن کالیپرسلن', 'wieland' => 'ویلند', 'الکترا' => 'elektra electra',
 	);
 	return $map[ strtolower( trim( (string) $brand ) ) ] ?? '';
 }
@@ -204,13 +261,14 @@ function psb_eq_summary( $id ) {
 	$rows = psb_eq_rows( $id );
 	$amps = array();
 	$ka   = array();
-	$s    = array( 'rows' => count( $rows ), 'in' => 0, 'priced' => 0, 'min' => 0, 'amps' => '', 'ka' => '' );
+	$s    = array( 'rows' => count( $rows ), 'in' => 0, 'priced' => 0, 'min' => 0, 'amps' => '', 'ka' => '', 'off' => 0 );
 	foreach ( $rows as $r ) {
 		if ( 'in' === $r['status'] ) {
 			++$s['in'];
 		}
 		if ( $r['price'] > 0 ) {
 			++$s['priced'];
+			$s['off'] = max( $s['off'], psb_eq_off( $r ) );
 			$s['min'] = $s['min'] ? min( $s['min'], $r['price'] ) : $r['price'];
 		}
 		if ( ! empty( $r['current'] ) && preg_match( '/(\d+(?:\.\d+)?)/', $r['current'], $m ) ) {

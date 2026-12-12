@@ -18,7 +18,21 @@ while ( have_posts() ) :
 	$psb_title  = get_the_title();
 	$psb_kind   = psb_eq_kind( $psb_id );
 	$psb_rows   = psb_eq_rows( $psb_id );
-	$psb_cols   = psb_eq_columns( $psb_kind );
+	$psb_cols   = array_filter( // a column without any value is not shown.
+		psb_eq_columns( $psb_kind ),
+		static function ( $c ) use ( $psb_rows ) {
+			return (bool) array_filter( array_map( 'strval', array_column( $psb_rows, $c ) ), 'strlen' );
+		},
+		ARRAY_FILTER_USE_KEY
+	);
+	// Label data known for less than half of the models (mixed MCB pages): shown under the model name, not as mostly empty columns.
+	$psb_sparse = array();
+	foreach ( 'mcb' === $psb_kind ? array( 'curve', 'ka', 'volt' ) : array() as $psb_c ) {
+		if ( isset( $psb_cols[ $psb_c ] ) && 2 * count( array_filter( array_column( $psb_rows, $psb_c ), 'strlen' ) ) < count( $psb_rows ) ) {
+			$psb_sparse[] = $psb_c;
+			unset( $psb_cols[ $psb_c ] );
+		}
+	}
 	$psb_sum    = psb_eq_summary( $psb_id );
 	$psb_brand  = (string) get_post_meta( $psb_id, '_psb_eq_brand', true );
 	$psb_pcat   = psb_product_primary_cat( $psb_id );
@@ -43,6 +57,15 @@ while ( have_posts() ) :
 		$psb_filters['series']  = array( 'سری', array() );
 	} elseif ( 'mcb' === $psb_kind ) {
 		$psb_filters['poles'] = array( 'قطب', array() );
+	} else {
+		foreach ( array( 'desc' => 'نوع', 'power' => 'توان', 'poles' => 'قطب' ) as $psb_k => $psb_l ) {
+			if ( isset( $psb_cols[ $psb_k ] ) ) {
+				$psb_filters[ $psb_k ] = array( $psb_l, array() );
+			}
+		}
+	}
+	if ( isset( $psb_cols['brand'] ) ) {
+		$psb_filters['brand'] = array( 'برند', array() );
 	}
 	foreach ( $psb_rows as $psb_r ) {
 		foreach ( $psb_filters as $psb_k => $psb_f ) {
@@ -188,7 +211,7 @@ while ( have_posts() ) :
 				<div class="eq-ftoolbar eq-ftoolbar--mobile">
 					<button type="button" class="eq-fbar" data-eq-fopen aria-haspopup="dialog">
 						<span class="eq-fbar-icon"><?php echo psb_icon( 'filter', 'size-5' ); // phpcs:ignore ?></span>
-						<span class="eq-fbar-text"><small>جستجو و فیلتر</small><b><?php echo esc_html( 'mcb' === $psb_kind ? 'کد، قطب' : 'کد، جریان، سری' ); ?></b></span>
+						<span class="eq-fbar-text"><small>جستجو و فیلتر</small><b><?php echo esc_html( 'mcb' === $psb_kind ? 'کد، قطب' : ( 'rotary' === $psb_kind ? 'کد، جریان، سری' : 'نوع، مشخصات، برند' ) ); ?></b></span>
 						<b class="eq-fbtn-n" data-eq-fcount hidden></b>
 						<span class="eq-fbar-count" data-eq-shown><?php echo esc_html( psb_fa_num( count( $psb_rows ) ) ); ?> مدل</span>
 						<?php echo psb_icon( 'chevron', 'size-4 eq-fbar-chev' ); // phpcs:ignore ?>
@@ -223,14 +246,17 @@ while ( have_posts() ) :
 								$psb_data .= ' data-f-' . $psb_k . '="' . esc_attr( (string) ( $psb_r[ $psb_k ] ?? '' ) ) . '"';
 							}
 							?>
-							<tr class="eq-row<?php echo $psb_off ? ' is-out' : ''; ?>" data-f-q="<?php echo esc_attr( $psb_label . ' ' . ( $psb_r['series'] ?? '' ) . ' ' . ( $psb_r['note'] ?? '' ) . ' ' . psb_eq_brand_aliases( $psb_brand ) ); ?>" data-eq-row data-pid="<?php echo esc_attr( $psb_id ); ?>" data-key="<?php echo esc_attr( $psb_r['key'] ); ?>" data-title="<?php echo esc_attr( $psb_title ); ?>" data-label="<?php echo esc_attr( $psb_label ); ?>" data-url="<?php echo esc_url( $psb_url ); ?>"<?php echo $psb_data; // phpcs:ignore ?>>
+							<tr class="eq-row<?php echo $psb_off ? ' is-out' : ''; ?>" data-f-q="<?php echo esc_attr( $psb_label . ' ' . ( $psb_r['series'] ?? '' ) . ' ' . ( $psb_r['note'] ?? '' ) . ' ' . psb_eq_brand_aliases( ! empty( $psb_r['brand'] ) ? $psb_r['brand'] : $psb_brand ) ); ?>" data-eq-row data-pid="<?php echo esc_attr( $psb_id ); ?>" data-key="<?php echo esc_attr( $psb_r['key'] ); ?>" data-title="<?php echo esc_attr( $psb_title ); ?>" data-label="<?php echo esc_attr( $psb_label ); ?>" data-url="<?php echo esc_url( $psb_url ); ?>"<?php echo $psb_data; // phpcs:ignore ?>>
 								<?php
 								$psb_first = true;
 								foreach ( $psb_cols as $psb_c => $psb_cl ) :
 									$psb_val = psb_eq_cell( $psb_kind, $psb_r, $psb_c );
+									if ( $psb_first && '' === $psb_val ) {
+										$psb_val = $psb_label; // no code on the label: name the model by its specs.
+									}
 									?>
 									<?php $psb_pics = $psb_first ? array_values( array_filter( array_map( 'absint', (array) ( $psb_r['images'] ?? array() ) ), 'wp_attachment_is_image' ) ) : array(); ?>
-									<td data-th="<?php echo esc_attr( $psb_cl ); ?>"<?php echo $psb_first ? ' class="eq-td-main' . ( $psb_pics ? ' has-pic' : '' ) . '"' : ''; ?>>
+									<td data-th="<?php echo esc_attr( $psb_cl ); ?>"<?php echo $psb_first ? ' class="eq-td-main' . ( $psb_pics ? ' has-pic' : '' ) . '"' : ( '' === $psb_val ? ' class="is-empty"' : '' ); ?>>
 										<?php $psb_box = $psb_first && $psb_any_pic; ?>
 										<?php if ( $psb_box ) : ?><div class="eq-main-wrap"><?php endif; ?>
 										<?php if ( $psb_box && ! $psb_pics ) : ?>
@@ -247,8 +273,21 @@ while ( have_posts() ) :
 										<?php endif; ?>
 										<span class="eq-main-text">
 											<span class="eq-cell"><?php echo '' !== $psb_val ? psb_eq_val( $psb_val ) : '<span class="text-slate-400">—</span>'; // phpcs:ignore ?></span>
-											<?php if ( $psb_first && ! empty( $psb_r['note'] ) ) : ?>
-												<small class="eq-note"><?php echo psb_eq_val( $psb_r['note'] ); // phpcs:ignore ?></small>
+											<?php
+											$psb_notes = array();
+											if ( $psb_first ) {
+												foreach ( $psb_sparse as $psb_s ) {
+													if ( ! empty( $psb_r[ $psb_s ] ) ) {
+														$psb_notes[] = ( 'curve' === $psb_s ? 'منحنی ' : '' ) . psb_eq_val( $psb_r[ $psb_s ] );
+													}
+												}
+												if ( ! empty( $psb_r['note'] ) ) {
+													$psb_notes[] = psb_eq_val( $psb_r['note'] );
+												}
+											}
+											if ( $psb_notes ) :
+												?>
+												<small class="eq-note"><?php echo implode( '، ', $psb_notes ); // phpcs:ignore -- escaped in psb_eq_val(). ?></small>
 											<?php endif; ?>
 											<?php if ( count( $psb_pics ) > 1 ) : ?>
 												<button type="button" class="eq-pic-more" data-eq-picmore><?php echo psb_icon( 'eye', 'size-4' ); // phpcs:ignore ?><?php echo esc_html( psb_fa_num( count( $psb_pics ) ) . ' عکس' ); ?></button>
@@ -265,7 +304,7 @@ while ( have_posts() ) :
 								?>
 								<td data-th="وضعیت"><span class="eq-status eq-status--<?php echo esc_attr( $psb_r['status'] ); ?>"><i aria-hidden="true"></i><?php echo esc_html( psb_eq_statuses()[ $psb_r['status'] ] ); ?></span></td>
 								<?php if ( $psb_priced ) : ?>
-									<td data-th="قیمت" class="eq-td-price"><?php echo $psb_r['price'] ? esc_html( psb_eq_price_text( $psb_r['price'] ) ) : '<span class="text-slate-500">استعلام قیمت</span>'; // phpcs:ignore ?></td>
+									<td data-th="قیمت" class="eq-td-price"><?php echo $psb_r['price'] ? psb_eq_price_html( $psb_r ) : '<span class="text-slate-500">استعلام قیمت</span>'; // phpcs:ignore ?></td>
 								<?php endif; ?>
 								<td class="eq-td-act">
 									<?php if ( ! $psb_off ) : ?>
@@ -287,7 +326,7 @@ while ( have_posts() ) :
 				</table>
 				<p class="eq-empty" data-eq-empty hidden>مدلی با این جستجو یا فیلتر پیدا نشد.</p>
 			</div>
-			<p class="eq-foot-note"><?php echo esc_html( psb_eq_text( $psb_priced ? 'note_priced' : 'note_quote' ) ); ?></p>
+			<p class="eq-foot-note"><?php echo esc_html( psb_eq_text( $psb_priced ? 'note_priced' : 'note_quote' ) . ( $psb_sum['off'] ? ' ' . psb_eq_text( 'note_sale' ) : '' ) ); ?></p>
 			</div>
 			</div>
 		</section>

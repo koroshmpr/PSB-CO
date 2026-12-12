@@ -366,6 +366,11 @@ function psb_icon_paths() {
 		// Equipment / parts (stock items)
 		'breaker'   => '<rect x="7" y="3" width="10" height="18" rx="1"/><path d="M7 8h10M7 16h10"/><rect x="10" y="10" width="4" height="4" rx=".5"/><path d="M12 3v2M12 19v2"/>',
 		'rotary'    => '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5V9M5.5 6.5l1 1M18.5 6.5l-1 1"/>',
+		'fuse'      => '<rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 8v8M17 8v8M9 12c1-2 2-2 3 0s2 2 3 0"/>',
+		'contactor' => '<rect x="5" y="4" width="14" height="16" rx="1"/><path d="M5 8.5h14M5 15.5h14M8.5 6.2h.4M12 6.2h.4M15.2 6.2h.4M8.5 17.8h.4M12 17.8h.4M15.2 17.8h.4"/><path d="M9 13.5 14.5 11"/>',
+		'button'    => '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="2"/>',
+		'gauge'     => '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M7 14a5.2 5.2 0 0 1 10 0M12 14.5l2.5-3.5M10.5 17h3"/>',
+		'coil'      => '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 3.5V8M12 16v4.5M3.5 12H8M16 12h4.5"/>',
 		'filter'    => '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
 		'terminal'  => '<rect x="8" y="3" width="8" height="18" rx="1"/><circle cx="12" cy="7.5" r="1.6"/><circle cx="12" cy="16.5" r="1.6"/><path d="M4 12h16"/>',
 	);

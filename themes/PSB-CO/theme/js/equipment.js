@@ -153,7 +153,7 @@
 		$$('[data-eq-fqx]').forEach(function (b) { b.hidden = !q; });
 		items.forEach(function (li) {
 			var hay = li._q || (li._q = norm(li.getAttribute('data-f-q') || li.textContent));
-			var ok = Object.keys(groups).every(function (g) { return groups[g].indexOf(li.getAttribute('data-f-' + g) || '') > -1; }) && (!stock || li.getAttribute('data-f-stock') === '1') && words.every(function (w) { return hay.indexOf(w) > -1; });
+			var ok = Object.keys(groups).every(function (g) { return (li.getAttribute('data-f-' + g) || '').split('|').some(function (v) { return groups[g].indexOf(v) > -1; }); }) && (!stock || li.getAttribute('data-f-stock') === '1') && words.every(function (w) { return hay.indexOf(w) > -1; });
 			next.push(ok); if (ok) shown++;
 		});
 		var n = ng + (stock ? 1 : 0) + (q ? 1 : 0);

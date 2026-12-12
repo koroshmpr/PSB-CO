@@ -70,7 +70,7 @@ add_action(
 		if ( ! $term || ! psb_eq_is_term( $term ) ) {
 			return;
 		}
-		$q->set( 'posts_per_page', 48 );
+		$q->set( 'posts_per_page', 120 ); // all on one page: the filters work on the printed cards.
 		$q->set( 'meta_key', '_psb_eq_kind' );
 		$q->set( 'orderby', array( 'meta_value' => 'ASC', 'title' => 'ASC' ) );
 	},
@@ -91,9 +91,9 @@ function psb_eq_child_cats() {
 			$out[] = array( $k, $n, psb_cat_icon( $k ) );
 		}
 	}
-	$order = array( 'miniature-circuit-breakers' => 1, 'rotary-cam-switches' => 2, 'din-rail-terminals' => 3 );
+	$order = array( 'miniature-circuit-breakers' => 1, 'rotary-cam-switches' => 2, 'circuit-breakers' => 3, 'contactors-overload-relays' => 4, 'fuses-fuse-switches' => 5, 'push-buttons-signal-lamps' => 6, 'relays-timers' => 7, 'measuring-instruments' => 8, 'current-voltage-transformers' => 9, 'din-rail-terminals' => 10 );
 	usort( $out, static function ( $a, $b ) use ( $order ) {
-		return ( $order[ $a[0]->slug ] ?? 9 ) <=> ( $order[ $b[0]->slug ] ?? 9 );
+		return ( $order[ $a[0]->slug ] ?? 99 ) <=> ( $order[ $b[0]->slug ] ?? 99 );
 	} );
 	return $out;
 }

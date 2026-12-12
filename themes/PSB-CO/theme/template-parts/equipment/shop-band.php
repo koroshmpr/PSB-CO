@@ -30,8 +30,7 @@ $psb_statuses = psb_catalogue_statuses();
 			$psb_ids    = get_posts( array( 'post_type' => 'product', 'post_status' => $psb_statuses, 'numberposts' => 40, 'fields' => 'ids', 'orderby' => array( 'menu_order' => 'ASC', 'title' => 'ASC' ), 'tax_query' => array( array( 'taxonomy' => 'product_cat', 'terms' => $psb_t->term_id ) ) ) ); // phpcs:ignore
 			$psb_brands = array();
 			foreach ( $psb_ids as $psb_pid ) {
-				$psb_b = (string) get_post_meta( $psb_pid, '_psb_eq_brand', true );
-				if ( '' !== $psb_b ) {
+				foreach ( psb_eq_brands( $psb_pid ) as $psb_b ) {
 					$psb_brands[ $psb_b ] = true;
 				}
 			}

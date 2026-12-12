@@ -17,19 +17,19 @@ Code: `theme/inc/equipment/` (`equipment.php` core, `admin.php` dashboard, `fron
 Nothing about individual products is in the theme code.
 
 - **Product** = a normal WooCommerce simple product (title, short description, description, featured image + gallery = real photos, categories) plus post meta:
-  - `_psb_eq_kind` — table type: `mcb` | `rotary` | `terminal` | `generic` (columns in `psb_eq_columns()`); its presence makes the product an equipment item (`psb_eq_is()`);
+  - `_psb_eq_kind` — table type: `mcb` | `rotary` | `terminal` | `breaker` | `contactor` | `overload` | `generic` (columns in `psb_eq_columns()`; a column empty in every row is hidden, sparse curve / kA / volt of MCBs go under the model name); its presence makes the product an equipment item (`psb_eq_is()`);
   - `_psb_eq_brand`, `_psb_eq_series`, `_psb_eq_condition`, `_psb_eq_delivery`;
   - `_psb_eq_ill` — line illustration key (`eq_*` file in `images/placeholders/`; empty = generic);
-  - `_psb_eq_rows` — models: `key` (stable id), the kind's columns, `note`, `status` (`in` موجود در انبار / `order` تأمین با استعلام / `out` ناموجود), `price` (toman, 0 = on request), `images` (attachment IDs of model photos; picked per row in the product box with the media library). In the table the first photo is a thumbnail beside the model and «n عکس» opens all of them in the lightbox (no «اندازه اصلی»); every row has the box: the model's photo, or the item's line illustration when it has none;
+  - `_psb_eq_rows` — models: `key` (stable id), the kind's columns, `note`, `status` (`in` موجود در انبار / `order` تأمین با استعلام / `out` ناموجود), `price` (toman, 0 = on request), `was` (struck reference price, toman; only when higher than `price` → strike + % badge in the table, «تا N٪ تخفیف» on cards; explained by the editable text `note_sale`), `brand` (only on pages that mix brands; used by the brand filters), `images` (attachment IDs of model photos; picked per row in the product box with the media library). In the table the first photo is a thumbnail beside the model and «n عکس» opens all of them in the lightbox (no «اندازه اصلی»); every row has the box: the model's photo, or the item's line illustration when it has none;
   - `_psb_eq_src` — import slug (used only by the importer).
 - **Product edit screen → box «تجهیزات: مشخصات و مدل‌ها»:** switch on/off, table type, brand, series, condition, delivery, illustration, rows (add / remove / edit every column, status, price). «افزودن کالای تازه» on the section page opens a new product with the box switched on.
 - **«محصولات ← تجهیزات و قطعات»:**
   1. price + status of every model in one table;
   2. **destinations of equipment inquiries** (option `psb_eq_route`: Bale chats, Telegram chats, e-mails; default Bale `5298938833` («فروش کالا سایت»), Telegram `@psbrequests`; empty = the RFQ default) — same bots as «استعلام‌ها»;
   3. section texts (option `psb_eq_texts`: table lead, notes under the table, band label, drawer lead, default condition/delivery);
-  4. one-time **package import** (ZIP: `catalog.json` + `images/*.jpg`). New products get the chosen status (draft by default). Existing products (matched by `_psb_eq_src`) are never overwritten: only new rows and, when the product has no photo yet, photos are added.
+  4. one-time **package import** (ZIP: `catalog.json` + `images/*.jpg`). New products get the chosen status (draft by default). Existing products (matched by `_psb_eq_src`) are never overwritten: only new rows and, when the product has no photo yet, photos are added. With «به‌روزرسانی» on, prices of packaged models and the texts of products / categories marked `update` in `catalog.json` are refreshed too.
 - Woo stock status and regular price are synced from the rows (`psb_eq_sync_product()`): `instock` when any model is in stock, regular price = lowest priced model (catalogue mode still hides Woo's price HTML; the theme prints prices itself).
-- Categories: `electrical-equipment` (root) → `miniature-circuit-breakers`, `rotary-cam-switches`, `din-rail-terminals`. Their texts are the normal category descriptions.
+- Categories: `electrical-equipment` (root) → `miniature-circuit-breakers`, `rotary-cam-switches`, `circuit-breakers`, `contactors-overload-relays`, `fuses-fuse-switches`, `push-buttons-signal-lamps`, `relays-timers`, `measuring-instruments`, `current-voltage-transformers`, `din-rail-terminals` (order in `psb_eq_child_cats()`). Their texts are the normal category descriptions.
 
 ## Front end
 
@@ -48,6 +48,7 @@ Nothing about individual products is in the theme code.
 - `posts/` — the Bale channel «کالاهای انبار PSB» posts as forwarded by the owner to @psbrequestsbot (a bot cannot read posts older than its membership), `images-original/` their photos, `images-studio/` the cleaned photos (EDSR super-resolution, Vision cut-out, deskew, white studio background — `tools/upscale.py`, `tools/cutout.swift`, `tools/studio.py`).
 - `elektra-rotary-stock.xlsx` — owner's Elektra rotary switch stock list (quantities and Kaveh/Asam prices are internal: **not** published; only in-stock / on-request status is used).
 - `tools/build_catalog.py` → `catalog.json` + `equipment-import.zip`. MCB specs follow the **labels on the products** (owner decision, 2026-12-11), not the channel captions; differences: Moeller AZ-C100 is 100 A (caption said 10 A), Merlin Gerin C32N is curve L, SCHRACK is G16, Busch S30 is 3 kA, Goldstar is BKM, one KOPP item is Kaleporselen (Turkey, Kopp licence).
+- `stock-list-2026-12.xlsx` — owner's stock list (10 sheets, rial). `tools/build_stock_list.py <wp-content>` → `stock-catalog.json` + `stock-import.zip`; selling price = «فی پیشنهادی», struck price = «قیمت نوی معادل». Quantities, sale factor, bulk discount and confidence grade are **not** published. Ammeters have no range in the list → one row per brand and price, «رنج و ابعاد با استعلام» (owner). Illustrations: `tools/stock_illustrations.py` + `.dev/qa/pw/ill-webp2.js`.
 - `tools/eq_illustrations.py` (uses `.dev/tools/iso-scenes.py`) → `images/placeholders/eq_*.svg`; `tools/ill-webp.js` → `.webp`.
 
 ## Deploy checklist

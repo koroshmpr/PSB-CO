@@ -33,8 +33,7 @@ $psb_brands = array();
 $psb_instock = 0;
 if ( have_posts() ) {
 	foreach ( $wp_query->posts as $psb_p ) {
-		$psb_b = (string) get_post_meta( $psb_p->ID, '_psb_eq_brand', true );
-		if ( '' !== $psb_b ) {
+		foreach ( psb_eq_brands( $psb_p->ID ) as $psb_b ) {
 			$psb_brands[ $psb_b ] = ( $psb_brands[ $psb_b ] ?? 0 ) + 1;
 		}
 		$psb_instock += psb_eq_summary( $psb_p->ID )['in'] ? 1 : 0;
@@ -130,12 +129,13 @@ $psb_cats   = function_exists( 'psb_eq_child_cats' ) ? psb_eq_child_cats() : arr
 						the_post();
 						?>
 						<?php
-						$psb_q = array( get_the_title(), get_post_meta( get_the_ID(), '_psb_eq_brand', true ), psb_eq_brand_aliases( get_post_meta( get_the_ID(), '_psb_eq_brand', true ) ), get_post_meta( get_the_ID(), '_psb_eq_series', true ) );
+						$psb_bs = psb_eq_brands( get_the_ID() );
+						$psb_q  = array( get_the_title(), get_post_meta( get_the_ID(), '_psb_eq_brand', true ), implode( ' ', array_map( 'psb_eq_brand_aliases', $psb_bs ) ), get_post_meta( get_the_ID(), '_psb_eq_series', true ) );
 						foreach ( psb_eq_rows( get_the_ID() ) as $psb_r ) {
 							$psb_q[] = psb_eq_row_label( psb_eq_kind( get_the_ID() ), $psb_r );
 						}
 						?>
-						<li data-f-brand="<?php echo esc_attr( (string) get_post_meta( get_the_ID(), '_psb_eq_brand', true ) ); ?>" data-f-stock="<?php echo psb_eq_summary( get_the_ID() )['in'] ? '1' : '0'; ?>" data-f-q="<?php echo esc_attr( implode( ' ', array_filter( $psb_q ) ) ); ?>">
+						<li data-f-brand="<?php echo esc_attr( implode( '|', $psb_bs ) ); ?>" data-f-stock="<?php echo psb_eq_summary( get_the_ID() )['in'] ? '1' : '0'; ?>" data-f-q="<?php echo esc_attr( implode( ' ', array_filter( $psb_q ) ) ); ?>">
 							<?php get_template_part( 'template-parts/equipment/card', null, array( 'post' => get_the_ID(), 'eager' => 0 === (int) $wp_query->current_post ) ); ?>
 						</li>
 					<?php endwhile; ?>
