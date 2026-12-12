@@ -19,7 +19,6 @@ define( 'PSB_EQ_ROOT', 'electrical-equipment' );
 
 require __DIR__ . '/admin.php';
 require __DIR__ . '/frontend.php';
-require __DIR__ . '/stock-import-once.php'; // one-time live import of the 2026-12 stock list (remove after use)
 
 /** Table types (kind => label). The columns of each are in psb_eq_columns(). */
 function psb_eq_kinds() {
