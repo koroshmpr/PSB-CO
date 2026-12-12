@@ -212,7 +212,9 @@
 				clearTimeout(bt);
 				bt = setTimeout(function () {
 					var bq = norm(t.value);
-					$$('[data-eq-fbrand]').forEach(function (i) { var l = i.closest('label'); l.hidden = !!bq && norm(i.value).indexOf(bq) < 0; });
+					var box = t.closest('[data-eq-fopts]'), hit = 0, none = $('[data-eq-fnone]', box);
+					$$('.eq-fcheck', box).forEach(function (l) { l.hidden = !!bq && norm(l.querySelector('input').value + ' ' + l.querySelector('.eq-fcheck-label').textContent).indexOf(bq) < 0; if (!l.hidden) hit++; });
+					box.classList.toggle('is-search', !!bq); if (none) none.hidden = hit > 0;
 				}, 150);
 			}
 		});
@@ -228,8 +230,27 @@
 			if (e.target.closest('[data-eq-fopen]')) { fs.classList.remove('is-closing'); fs.showModal(); var h = $('#eq-filter-title', fs); if (h) h.focus({ preventScroll: true }); }
 			else if (e.target.closest('[data-eq-fclose]')) fClose();
 			else if (e.target.closest('[data-eq-fqx]')) { fq = ''; $$('[data-eq-fq]').forEach(function (o) { o.value = ''; }); filterCards(); var f = e.target.closest('label').querySelector('input'); if (f) f.focus(); }
-			else if (e.target.closest('[data-eq-freset]')) { fq = ''; $$('[data-eq-fq],[data-eq-fbq]').forEach(function (o) { o.value = ''; }); $$('[data-eq-fbrand]').forEach(function (i) { i.closest('label').hidden = false; }); $$('[data-eq-fsheet] input[type=checkbox]').forEach(function (i) { i.checked = false; }); filterCards(); }
+			else if (e.target.closest('[data-eq-freset]')) { fq = ''; $$('[data-eq-fq],[data-eq-fbq]').forEach(function (o) { o.value = ''; }); $$('[data-eq-fopts]').forEach(function (b) { b.classList.remove('is-search'); $$('.eq-fcheck', b).forEach(function (l) { l.hidden = false; }); var z = $('[data-eq-fnone]', b); if (z) z.hidden = true; }); $$('[data-eq-fsheet] input[type=checkbox]').forEach(function (i) { i.checked = false; }); filterCards(); }
 		});
+	}
+
+	/* «نمایش همه / کمتر» of a long filter group. */
+	document.addEventListener('click', function (e) {
+		var b = e.target.closest('[data-eq-fmore]'); if (!b) return;
+		var box = b.closest('[data-eq-fopts]'), all = box.classList.toggle('is-all');
+		b.setAttribute('aria-expanded', all ? 'true' : 'false');
+		if (!all) b.scrollIntoView({ block: 'nearest' }); // the list got shorter: keep the button in view
+	});
+	/* Desktop side column: it always ends 1rem above the window's bottom edge, also before it sticks. */
+	var side = $('.eq-side');
+	if (side) {
+		var sideT = 0, fit = function () {
+			sideT = 0;
+			if (!matchMedia('(width >= 64rem)').matches) { side.style.removeProperty('--eq-side-h'); return; }
+			var top = Math.max(side.getBoundingClientRect().top, parseFloat(getComputedStyle(side).top) || 0);
+			side.style.setProperty('--eq-side-h', Math.round(Math.max(window.innerHeight - top - 16, 240)) + 'px');
+		}, ask = function () { if (!sideT) sideT = requestAnimationFrame(fit); };
+		window.addEventListener('scroll', ask, { passive: true }); window.addEventListener('resize', ask); window.addEventListener('load', ask); fit();
 	}
 
 	/* ---------------------------------------------------------------- drawer */

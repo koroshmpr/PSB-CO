@@ -55,6 +55,7 @@ $psb_cats   = function_exists( 'psb_eq_child_cats' ) ? psb_eq_child_cats() : arr
 				<span class="eq-bar-acts"><button type="button" class="btn btn-primary btn-sm" data-eq-open>مشاهده و ارسال</button><button type="button" class="eq-clear" data-eq-clear aria-label="خالی کردن لیست استعلام" title="خالی کردن لیست" hidden><?php echo psb_icon( 'close', 'size-4' ); // phpcs:ignore ?></button></span>
 			</div>
 			<label class="eq-fsearch eq-only-desk eq-side-search"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="نام، برند یا کد مدل…" autocomplete="off"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label>
+			<div class="eq-side-panel">
 			<div class="max-lg:hidden"><?php get_template_part( 'template-parts/product/cat-nav', null, array( 'term' => $psb_term ) ); ?></div>
 			<?php if ( $psb_filter ) : ?>
 				<?php $psb_desk = count( $psb_brands ) > 0 || ( $psb_instock && $psb_instock < $psb_total ); // anything to filter on desktop? ?>
@@ -75,25 +76,17 @@ $psb_cats   = function_exists( 'psb_eq_child_cats' ) ? psb_eq_child_cats() : arr
 									foreach ( $psb_rows as $psb_r ) :
 										$psb_cur = (int) $psb_r[0]->term_id === (int) $psb_term->term_id;
 										?>
-										<li><a class="eq-fcat" href="<?php echo esc_url( get_term_link( $psb_r[0] ) ); ?>"<?php echo $psb_cur ? ' aria-current="page"' : ''; ?>><span class="eq-fcat-radio" aria-hidden="true"></span><?php echo psb_icon( $psb_r[2], 'size-5 shrink-0' ); // phpcs:ignore ?><span class="eq-fcat-label"><?php echo esc_html( $psb_r[3] ); ?></span><em><?php echo esc_html( psb_fa_num( $psb_r[1] ) ); ?></em></a></li>
+										<li><a class="eq-fcat" href="<?php echo esc_url( get_term_link( $psb_r[0] ) ); ?>"<?php echo $psb_cur ? ' aria-current="page"' : ''; ?>><span class="eq-fcat-radio" aria-hidden="true"></span><?php echo psb_icon( $psb_r[2], 'size-5 shrink-0' ); // phpcs:ignore ?><span class="eq-fcat-label"><?php echo esc_html( $psb_r[3] ); ?></span><em class="eq-fnum"><?php echo esc_html( psb_fa_num( $psb_r[1] ) ); ?></em></a></li>
 									<?php endforeach; ?>
 								</ul>
 							</section>
 						<?php endif; ?>
 						<?php if ( $psb_instock && $psb_instock < $psb_total ) : ?>
 							<h3 class="eq-fgroup-h">موجودی</h3>
-							<label class="eq-fswitch"><input type="checkbox" data-eq-fstock><span class="eq-fswitch-ui" aria-hidden="true"></span><span>فقط کالاهای موجود در انبار</span><em><?php echo esc_html( psb_fa_num( $psb_instock ) ); ?></em></label>
+							<label class="eq-fswitch"><input type="checkbox" data-eq-fstock><span class="eq-fswitch-ui" aria-hidden="true"></span><span>فقط کالاهای موجود در انبار</span><em class="eq-fnum"><?php echo esc_html( psb_fa_num( $psb_instock ) ); ?></em></label>
 						<?php endif; ?>
 						<?php if ( $psb_brands ) : ?>
-							<fieldset class="eq-fgroup eq-fbrands">
-								<legend class="eq-fgroup-h">برند</legend>
-								<?php if ( count( $psb_brands ) > 6 ) : ?>
-									<label class="eq-fsearch eq-fsearch--mini"><span class="sr-only">جستجوی برند</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fbq placeholder="جستجوی برند…" autocomplete="off"></label>
-								<?php endif; ?>
-								<?php foreach ( $psb_brands as $psb_b => $psb_n ) : ?>
-									<label class="eq-fcheck"><input type="checkbox" value="<?php echo esc_attr( $psb_b ); ?>" data-eq-fbrand data-eq-fgroup="brand"><span class="eq-fcheck-box" aria-hidden="true"></span><span class="eq-fcheck-label"><?php echo psb_eq_val( $psb_b ); // phpcs:ignore ?></span><em><?php echo esc_html( psb_fa_num( $psb_n ) ); ?></em></label>
-								<?php endforeach; ?>
-							</fieldset>
+							<?php psb_eq_filter_group( 'brand', 'برند', array_combine( array_keys( $psb_brands ), array_keys( $psb_brands ) ), $psb_brands, 'کالا' ); ?>
 						<?php endif; ?>
 					</div>
 					<div class="eq-fsheet-foot">
@@ -101,6 +94,7 @@ $psb_cats   = function_exists( 'psb_eq_child_cats' ) ? psb_eq_child_cats() : arr
 					</div>
 				</dialog>
 			<?php endif; ?>
+			</div>
 		</div>
 
 		<div class="min-w-0 lg:col-span-9">

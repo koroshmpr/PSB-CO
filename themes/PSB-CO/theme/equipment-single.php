@@ -193,6 +193,7 @@ while ( have_posts() ) :
 						<span class="eq-bar-acts"><button type="button" class="btn btn-primary btn-sm" data-eq-open>مشاهده و ارسال</button><button type="button" class="eq-clear" data-eq-clear aria-label="خالی کردن لیست استعلام" title="خالی کردن لیست" hidden><?php echo psb_icon( 'close', 'size-4' ); // phpcs:ignore ?></button></span>
 					</div>
 					<label class="eq-fsearch eq-only-desk eq-side-search"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="کد یا نوع مدل…" autocomplete="off"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label>
+					<div class="eq-side-panel<?php echo $psb_filters ? '' : ' is-empty'; ?>">
 					<dialog class="eq-fsheet<?php echo $psb_filters ? '' : ' eq-fsheet--mobile-only'; // no filter groups: desktop keeps only the search box ?>" data-eq-fsheet data-unit="مدل" aria-labelledby="eq-filter-title">
 						<div class="eq-fsheet-head">
 							<h2 id="eq-filter-title" tabindex="-1"><span class="lg:hidden">جستجو و فیلتر مدل‌ها</span><span class="max-lg:hidden">فیلتر مدل‌ها</span></h2>
@@ -202,18 +203,14 @@ while ( have_posts() ) :
 						<div class="eq-fsheet-body">
 							<label class="eq-fsearch eq-only-mob"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="کد یا نوع مدل…" autocomplete="off" enterkeyhint="search"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label>
 							<?php foreach ( $psb_filters as $psb_k => $psb_f ) : ?>
-								<fieldset class="eq-fgroup eq-fbrands<?php echo 'desc' === $psb_k ? ' is-wide' : ''; ?>">
-									<legend class="eq-fgroup-h"><?php echo esc_html( $psb_f[0] ); ?></legend>
-									<?php foreach ( $psb_f[1] as $psb_v => $psb_l ) : ?>
-										<label class="eq-fcheck"><input type="checkbox" value="<?php echo esc_attr( $psb_v ); ?>" data-eq-fgroup="<?php echo esc_attr( $psb_k ); ?>"><span class="eq-fcheck-box" aria-hidden="true"></span><span class="eq-fcheck-label"><?php echo psb_eq_val( $psb_l ); // phpcs:ignore ?></span><em><?php echo esc_html( psb_fa_num( $psb_fcount[ $psb_k ][ $psb_v ] ?? 0 ) ); ?></em></label>
-									<?php endforeach; ?>
-								</fieldset>
+								<?php psb_eq_filter_group( $psb_k, $psb_f[0], $psb_f[1], $psb_fcount[ $psb_k ] ?? array(), 'مدل' ); ?>
 							<?php endforeach; ?>
 						</div>
 						<div class="eq-fsheet-foot">
 							<button type="button" class="btn btn-primary btn-block" data-eq-fclose data-eq-fapply>نمایش <?php echo esc_html( psb_fa_num( count( $psb_rows ) ) ); ?> مدل</button>
 						</div>
 					</dialog>
+					</div>
 				</div>
 			<?php endif; ?>
 			<div class="eq-models-main">

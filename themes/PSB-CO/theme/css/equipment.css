@@ -321,7 +321,6 @@ html.eq-lock { overflow: hidden; }
 .eq-fcat svg { color: var(--eq-meta); }
 .eq-fcat:hover { background: var(--eq-steel-50); }
 .eq-fcat-label { flex: 1; }
-.eq-fcat em { font-style: normal; font-size: .75rem; color: var(--eq-meta); }
 .eq-fcat-radio { inline-size: 1.1rem; block-size: 1.1rem; border: 1.5px solid var(--eq-line-strong); border-radius: 50%; flex: none; }
 .eq-fcat[aria-current] { background: var(--eq-steel-50); font-weight: 700; }
 .eq-fcat[aria-current] .eq-fcat-radio { border: 5px solid var(--eq-fg); }
@@ -335,7 +334,6 @@ html.eq-lock { overflow: hidden; }
 .eq-fcheck input:checked + .eq-fcheck-box::after { content: ""; inline-size: .35rem; block-size: .65rem; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
 .eq-fcheck input:focus-visible + .eq-fcheck-box, .eq-fswitch input:focus-visible + .eq-fswitch-ui { outline: 2px solid var(--eq-fg); outline-offset: 2px; }
 .eq-fcheck-label { flex: 1; }
-.eq-fcheck em, .eq-fswitch em { font-style: normal; font-size: .75rem; color: var(--eq-meta); }
 .eq-fswitch span:not(.eq-fswitch-ui) { flex: 1; }
 .eq-fswitch-ui { position: relative; inline-size: 2.25rem; block-size: 1.3rem; border-radius: 999px; background: var(--eq-line-strong); flex: none; transition: background .2s; }
 .eq-fswitch-ui::after { content: ""; position: absolute; inset-block-start: .15rem; inset-inline-start: .15rem; inline-size: 1rem; block-size: 1rem; border-radius: 50%; background: #fff; transition: transform .2s var(--eq-ease, ease); }
@@ -344,8 +342,8 @@ html.eq-lock { overflow: hidden; }
 [dir="ltr"] .eq-fswitch input:checked + .eq-fswitch-ui::after { transform: translateX(.95rem); }
 
 @media (width >= 64rem) {
-	/* Side column: sticky, never taller than the window (scrolls inside), so every filter stays reachable. */
-	.eq-side { position: sticky; top: calc(var(--header-live, var(--header-h, 4rem)) + var(--sticky-admin, 0px) + 1rem); max-block-size: calc(100dvh - var(--header-live, var(--header-h, 4rem)) - var(--sticky-admin, 0px) - 2rem); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--eq-line-strong) transparent; padding-inline-end: .35rem; margin-inline-end: -.35rem; }
+	.eq-side { position: sticky; top: calc(var(--header-live, var(--header-h, 4rem)) + var(--sticky-admin, 0px) + 1rem); display: flex; flex-direction: column; max-block-size: var(--eq-side-h, calc(100dvh - var(--header-live, var(--header-h, 4rem)) - var(--sticky-admin, 0px) - 2rem)); }
+	.eq-side > :not(.eq-side-panel) { flex: none; }
 	.eq-side .cat-nav { position: static !important; }
 	.eq-ftoolbar { justify-content: flex-end; }
 	.eq-ftoolbar .eq-fbtn { display: none; }
@@ -357,13 +355,10 @@ html.eq-lock { overflow: hidden; }
 	.eq-fsheet-head h2 { font-size: .9375rem; }
 	.eq-fsheet-close, .eq-fsheet-foot { display: none; }
 	.eq-fsheet-body { display: grid; gap: .9rem; }
-	.eq-fbrands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .25rem; }
-	.eq-fbrands legend { float: right; inline-size: 100%; }
 	.eq-fsearch { min-block-size: 2.5rem; }
 	.eq-fsearch input { font-size: .875rem; }
 	.eq-fcheck, .eq-fswitch { min-block-size: 2.15rem; font-size: .875rem; gap: .45rem; padding: 0 .3rem; }
 	.eq-fcheck-box { inline-size: 1rem; block-size: 1rem; }
-	.eq-fcheck em { font-size: .6875rem; }
 	.eq-fgroup-h { font-size: .75rem; }
 }
 @media (width < 64rem) {
@@ -376,8 +371,6 @@ html.eq-lock { overflow: hidden; }
 	.eq-fsheet-body { flex: 1; overflow-y: auto; padding: .9rem 1.1rem 1.1rem; display: grid; gap: 1.1rem; align-content: start; }
 	.eq-fsheet-body > * + .eq-fgroup, .eq-fsheet-body > .eq-fgroup-h { padding-top: 1rem; border-top: 1px solid var(--eq-line); }
 	.eq-fswitch { margin-top: -.6rem; }
-	.eq-fbrands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .5rem; }
-	.eq-fbrands legend { grid-column: 1 / -1; float: right; inline-size: 100%; }
 	.eq-fsheet-foot { padding: .75rem 1.1rem calc(.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--eq-line); }
 }
 @keyframes eq-sheet-in { from { transform: translateY(100%); } to { transform: none; } }
@@ -390,30 +383,45 @@ html.eq-lock { overflow: hidden; }
 .eq-enter { animation: eq-enter .32s var(--eq-ease, ease) both; }
 @keyframes eq-enter { from { opacity: 0; transform: translateY(.5rem); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .eq-enter { animation: none; } [data-eq-cards], .eq-table tbody { transition: none; } }
-/* Brand / value counts sit right after the label (not pushed to the column edge). */
-.eq-fbrands .eq-fcheck-label { flex: 0 1 auto; }
-.eq-fbrands .eq-fcheck em { margin-inline-start: .1rem; }
-
-
-/* Option groups (brand / current / series …): heading on its own line, options two per row below it.
-   A <legend> inside a grid fieldset takes a grid cell, so the box is a block and the options are half-width. */
-.eq-fsheet .eq-fbrands { display: block; }
-.eq-fsheet .eq-fbrands > legend { float: right; inline-size: 100%; margin-bottom: .35rem; }
-[dir="ltr"] .eq-fsheet .eq-fbrands > legend { float: left; }
-.eq-fsheet .eq-fbrands > .eq-fcheck { display: flex; float: right; inline-size: 50%; } /* floats: no inline whitespace between half-width options */
-[dir="ltr"] .eq-fsheet .eq-fbrands > .eq-fcheck { float: left; }
-.eq-fsheet .eq-fbrands > .eq-fcheck[hidden] { display: none; }
-.eq-fsheet .eq-fbrands > .eq-fsearch--mini { display: flex; inline-size: 100%; float: right; }
-.eq-fsheet .eq-fbrands::after { content: ""; display: block; clear: both; }
+/* Side column (desktop): search on top, then ONE bordered panel (categories + filters). The panel ends inside the
+   window at any height (--eq-side-h from js/equipment.js; the calc is the no-JS value) and scrolls inside, with a
+   soft shadow on the side that has more. Rows: label on one side, count badge on the other. */
+.eq-fopts { display: block; min-inline-size: 0; }
+.eq-fopts > legend { float: right; inline-size: 100%; }
+[dir="ltr"] .eq-fopts > legend { float: left; }
+.eq-fopts > legend + * { clear: both; }
+.eq-fcheck-label { min-inline-size: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.eq-fcheck { padding-block: .2rem; }
+.eq-fcheck, .eq-fswitch { position: relative; } /* the hidden input scrolls with its row (keyboard focus) */
+.eq-fsheet .eq-fnum, .eq-side .cat-link-count { flex: none; min-inline-size: 1.75rem; padding: 0 .4rem; border-radius: 999px; background: var(--eq-steel-100); color: var(--eq-muted); font-style: normal; font-size: .75rem; font-weight: 600; line-height: 1.375rem; text-align: center; font-variant-numeric: tabular-nums; }
+.eq-fcheck:has(:checked) { font-weight: 600; }
+.eq-fcheck:has(:checked) .eq-fnum { background: var(--eq-fg); color: #fff; }
+.eq-fopts:not(.is-all) > .is-extra:not(:has(:checked)) { display: none; } /* a ticked option always stays in view */
+.eq-fopts.is-search > .is-extra:not([hidden]) { display: flex; }
+.eq-fopts.is-search > .eq-fmore { display: none; }
+.eq-fnone { margin: .5rem 0; font-size: .8125rem; color: var(--eq-muted); }
+.eq-fmore { display: flex; align-items: center; justify-content: center; gap: .35rem; inline-size: 100%; min-block-size: 2.5rem; margin-top: .4rem; border: 1px solid var(--eq-line); border-radius: 6px; background: #fff; color: var(--eq-fg); font: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; transition: border-color .15s ease; }
+.eq-fmore:hover, .eq-fmore:focus-visible { border-color: var(--eq-fg); }
+.eq-fmore svg { transform: rotate(-90deg); transition: transform .2s ease; } /* the icon points sideways */
+.eq-fopts:not(.is-all) > .eq-fmore [data-less], .eq-fopts.is-all > .eq-fmore [data-all] { display: none; }
+.eq-fopts.is-all > .eq-fmore svg { transform: rotate(90deg); }
 @media (width >= 64rem) {
+	.eq-side-panel { flex: 0 1 auto; min-block-size: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--eq-line-strong) transparent; border: 1px solid var(--eq-line); border-radius: 8px; background:
+		linear-gradient(#fff 40%, rgba(255, 255, 255, 0)) top / 100% 3rem no-repeat local, linear-gradient(rgba(255, 255, 255, 0), #fff 60%) bottom / 100% 3rem no-repeat local,
+		linear-gradient(rgba(20, 23, 28, .12), rgba(20, 23, 28, 0)) top / 100% .75rem no-repeat scroll, linear-gradient(rgba(20, 23, 28, 0), rgba(20, 23, 28, .12)) bottom / 100% .75rem no-repeat scroll, #fff; }
+	.eq-side-panel:focus-visible { outline: 2px solid var(--eq-fg); outline-offset: 2px; }
+	.eq-side-panel.is-empty { display: none; }
+	.eq-side .cat-nav { border: 0; border-radius: 0; background: none; }
+	.eq-side .cat-link { min-block-size: 2.375rem; }
+	.eq-fsheet { margin: 0; border: 0; border-radius: 0; background: none; padding: .85rem .875rem 1rem; }
+	.max-lg\:hidden + .eq-fsheet { border-top: 1px solid var(--eq-line); }
+	.eq-fsheet-body { gap: 1.1rem; }
+	.eq-side .eq-fcheck, .eq-side .eq-fswitch { padding-inline: .625rem; gap: .625rem; } /* badges and boxes line up with the category rows */
 	/* Same heading rule as the category box: light full-width line, dark line under the title only. */
 	.eq-fsheet-head { align-items: flex-end; }
 	.eq-fsheet-head h2 { flex: none; padding-bottom: .6rem; margin-bottom: calc(-.65rem - 1px); border-bottom: 2px solid var(--eq-fg); font-size: .875rem; }
 	.eq-fsheet-head .eq-freset { margin-inline-start: auto; padding-bottom: .5rem; }
 }
-
-/* The «نوع» group has long labels: one option per row. */
-.eq-fsheet .eq-fbrands.is-wide > .eq-fcheck { float: none; inline-size: 100%; }
 
 /* QA fixes */
 .eq-side-list { display: none; }

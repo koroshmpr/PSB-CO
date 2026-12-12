@@ -767,6 +767,7 @@ function psb_eq_box( $post ) {
 	<div class="psb-eqa psb-eqa--box" dir="rtl" data-eqa="box" data-view="<?php echo $rows ? 'price' : 'spec'; ?>"<?php echo $on ? '' : ' data-off'; ?>>
 		<label class="eqa-on"><input type="checkbox" name="psb_eq_on" value="1" <?php checked( $on ); ?> data-eqa-on> این محصول در بخش «تجهیزات و قطعات برق» است (صفحه با جدول مدل‌ها و لیست استعلام)</label>
 		<div class="eqa-body">
+			<p class="eqa-hint eqa-hint--top">قیمت، تخفیف، موجودی و مشخصات این کالا فقط در همین کادر ویرایش می‌شود و با دکمه «به‌روزرسانی» ذخیره می‌شود. کادر «اطلاعات محصول» ووکامرس برای این کالاها پنهان است، چون صفحه کالا از آن استفاده نمی‌کند؛ در بقیه محصولات (تابلوها) سر جای خودش است.</p>
 			<input type="hidden" name="psb_eq_rows_json" data-eqa-json value="">
 			<datalist id="eqa-brands"><?php foreach ( $brands as $b ) { echo '<option value="' . esc_attr( $b ) . '">'; } ?></datalist>
 			<div class="eqa-top">

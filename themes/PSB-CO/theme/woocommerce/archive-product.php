@@ -54,6 +54,7 @@ get_template_part(
 	<div class="grid lg:grid-cols-12 lg:gap-6">
 		<div class="eq-side min-w-0 lg:col-span-3 lg:self-start">
 			<?php if ( $psb_sb_kids ) : ?><label class="eq-fsearch eq-only-desk eq-side-search"><span class="sr-only">جستجو</span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fq placeholder="جستجوی نام تابلو…" autocomplete="off"><button type="button" class="eq-fsearch-x" data-eq-fqx aria-label="پاک کردن جستجو" hidden>×</button></label><?php endif; ?>
+			<div class="eq-side-panel">
 			<div class="<?php echo $psb_sb_kids ? 'max-lg:hidden' : ''; ?>"><?php get_template_part( 'template-parts/product/cat-nav', null, array( 'term' => $psb_term ) ); ?></div>
 			<?php if ( $psb_sb_kids ) : ?>
 				<dialog class="eq-fsheet eq-fsheet--mobile-only" data-eq-fsheet data-unit="محصول" aria-labelledby="eq-filter-title">
@@ -73,7 +74,7 @@ get_template_part(
 							}
 							foreach ( $psb_rows as $psb_r ) :
 								?>
-								<li><a class="eq-fcat" href="<?php echo esc_url( $psb_r[0] ); ?>"<?php echo $psb_r[4] ? ' aria-current="page"' : ''; ?>><span class="eq-fcat-radio" aria-hidden="true"></span><?php echo psb_icon( $psb_r[3], 'size-5 shrink-0' ); // phpcs:ignore ?><span class="eq-fcat-label"><?php echo esc_html( $psb_r[1] ); ?></span><em><?php echo esc_html( psb_fa_num( $psb_r[2] ) ); ?></em></a></li>
+								<li><a class="eq-fcat" href="<?php echo esc_url( $psb_r[0] ); ?>"<?php echo $psb_r[4] ? ' aria-current="page"' : ''; ?>><span class="eq-fcat-radio" aria-hidden="true"></span><?php echo psb_icon( $psb_r[3], 'size-5 shrink-0' ); // phpcs:ignore ?><span class="eq-fcat-label"><?php echo esc_html( $psb_r[1] ); ?></span><em class="eq-fnum"><?php echo esc_html( psb_fa_num( $psb_r[2] ) ); ?></em></a></li>
 							<?php endforeach; ?>
 						</ul>
 						</section>
@@ -83,6 +84,7 @@ get_template_part(
 					</div>
 				</dialog>
 			<?php endif; ?>
+			</div>
 		</div>
 
 		<div class="min-w-0 lg:col-span-9">

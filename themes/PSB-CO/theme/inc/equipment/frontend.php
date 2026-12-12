@@ -172,3 +172,34 @@ function psb_eq_stock_badge( $id ) {
 	}
 	return '<span class="eq-badge eq-badge--order"><i aria-hidden="true"></i>تأمین با استعلام</span>';
 }
+
+/**
+ * One filter group of the side column / phone sheet: checkbox, label, count badge, one option per row.
+ * More than 10 options: the first 8 show, the rest open with «نمایش همه»; more than 12 also get a search box.
+ *
+ * @param string $key     data-f-<key> of the filtered items.
+ * @param string $label   Heading.
+ * @param array  $options value => label.
+ * @param array  $counts  value => number of items.
+ * @param string $unit    «کالا» / «مدل», read with the count by screen readers.
+ */
+function psb_eq_filter_group( $key, $label, $options, $counts, $unit ) {
+	$total = count( $options );
+	$long  = $total > 10;
+	$i     = 0;
+	?>
+	<fieldset class="eq-fgroup eq-fopts" data-eq-fopts>
+		<legend class="eq-fgroup-h"><?php echo esc_html( $label ); ?></legend>
+		<?php if ( $total > 12 ) : ?>
+			<label class="eq-fsearch eq-fsearch--mini"><span class="sr-only"><?php echo esc_html( 'جستجوی ' . $label ); ?></span><?php echo psb_icon( 'search', 'size-4' ); // phpcs:ignore ?><input type="search" data-eq-fbq placeholder="<?php echo esc_attr( 'جستجوی ' . $label . '…' ); ?>" autocomplete="off"></label>
+		<?php endif; ?>
+		<?php foreach ( $options as $v => $l ) : ?>
+			<label class="eq-fcheck<?php echo $long && ++$i > 8 ? ' is-extra' : ''; ?>"><input type="checkbox" value="<?php echo esc_attr( $v ); ?>" data-eq-fgroup="<?php echo esc_attr( $key ); ?>"><span class="eq-fcheck-box" aria-hidden="true"></span><span class="eq-fcheck-label"><?php echo psb_eq_val( $l ); // phpcs:ignore ?></span><em class="eq-fnum"><?php echo esc_html( psb_fa_num( $counts[ $v ] ?? 0 ) ); ?><span class="sr-only"> <?php echo esc_html( $unit ); ?></span></em></label>
+		<?php endforeach; ?>
+		<?php if ( $long ) : ?>
+			<p class="eq-fnone" data-eq-fnone hidden>موردی پیدا نشد.</p>
+			<button type="button" class="eq-fmore" data-eq-fmore aria-expanded="false"><span data-all>نمایش همه (<?php echo esc_html( psb_fa_num( $total ) ); ?>)</span><span data-less>نمایش کمتر</span><?php echo psb_icon( 'chevron', 'size-4' ); // phpcs:ignore ?></button>
+		<?php endif; ?>
+	</fieldset>
+	<?php
+}

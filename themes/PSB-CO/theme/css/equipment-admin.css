@@ -156,3 +156,4 @@
 	.eqa-table td.v-spec input[type=text] { min-width: 0 !important; }
 	.eqa-c-of .eqa-pct, .eqa-c-of .eqa-pct input[type=text] { width: 100%; }
 }
+.eqa-hint--top { margin-bottom: 14px; }
