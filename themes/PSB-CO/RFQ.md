@@ -30,6 +30,7 @@ The code still works if `design-helpers.php`, `stability.php`, WooCommerce or AC
 | `inc/rfq/notify.php` | Message builder and channels (bale, telegram, whatsapp, webhook, email, sms), background dispatch |
 | `inc/rfq/admin.php` | List columns, filters, search, status views, bulk status, detail boxes, notes, resend, CSV, dashboard widget, menu badge |
 | `inc/rfq/settings.php` | «تنظیمات» and «اتصال بات‌ها» pages, test buttons, Chat ID finder |
+| `inc/rfq/estimator-api.php` | Read API `psb/v1/estimator/*` for the local estimating app, key storage, «برنامه برآورد» settings screen |
 | `inc/rfq/frontend.php` | Assets, JS config, shortcodes, field renderer, product → type mapping, template for slug `request-quote` |
 | `theme/page-request-quote.php` | Page template «استعلام قیمت» |
 | `theme/template-parts/rfq/wizard.php` | Wizard markup |
@@ -88,13 +89,14 @@ File names are random either way, so the files cannot be listed or guessed.
 
 ## Data and capabilities
 
-- **CPT:** `psb_rfq` (not public, `show_ui`). The menu is «استعلام‌ها و سفارش‌ها», with submenus «همه درخواست‌ها», «تنظیمات» and «اتصال بات‌ها».
+- **CPT:** `psb_rfq` (not public, `show_ui`). The menu is «استعلام‌ها و سفارش‌ها», with submenus «همه درخواست‌ها», «تنظیمات», «اتصال بات‌ها» and «برنامه برآورد».
 - **Statuses** (meta `_psb_rfq_status`): `new` جدید, `review` در حال بررسی, `quoted` پیش‌فاکتور ارسال شد, `won` برنده, `lost` از دست رفته.
 - **Meta:** `_psb_rfq_data` holds the full structured request. There are also flat keys for the list and filters: code, mobile, company, city, name, one `_psb_rfq_type` row per type, mode, files, log, notes, ip, ua.
 - **Search:** the admin search box finds a request by tracking code, mobile (Persian digits and spaces are fine), name, company, city or project name.
 - **Viewing requests** needs capability `edit_psb_rfqs`. It is granted once to administrator, editor and shop_manager (filter `psb_rfq_roles`). **Settings** need `manage_options`.
 - **Options:**
   - `psb_rfq_settings` (autoload) holds lists, field visibility, limits and texts. It contains no secrets.
+  - `psb_estimator_api` (**autoload = no**) holds only the HMAC of the estimator API key and its usage dates (see «Estimator API»).
   - `psb_rfq_channels` (**autoload = no**) holds channel config including tokens. Secrets are masked in the UI: a blank field keeps the stored value, and «حذف» clears it.
   - Secrets can also be set in `wp-config.php`, which overrides the UI: `PSB_RFQ_BALE_TOKEN`, `PSB_RFQ_TELEGRAM_TOKEN`, `PSB_RFQ_TELEGRAM_RELAY_SECRET`, `PSB_RFQ_WHATSAPP_TOKEN`, `PSB_RFQ_WHATSAPP_RELAY_SECRET`, `PSB_RFQ_WEBHOOK_SECRET`, `PSB_RFQ_SMS_API_KEY`.
 - **Hooks:**
@@ -102,6 +104,32 @@ File names are random either way, so the files cannot be listed or guessed.
   - `psb_rfq_notified( $post_id, $log )`
   - `psb_rfq_status_changed( $post_id, $new, $old )`
   - filter `psb_rfq_client_ip` (use it behind a trusted proxy or CDN)
+
+## Estimator API (link to the local estimating app)
+
+`inc/rfq/estimator-api.php` lets the company's local estimating app («برنامه برآورد», a private Streamlit app run on staff PCs) read requests and turn them into estimating projects. It is read-only except for an optional status change.
+
+**Routes** (namespace `psb/v1/estimator`, every route needs the key):
+
+| Route | Result |
+|---|---|
+| `GET /ping` | `site`, `url`, `api_version`, `auth` (`bearer` or `x-psb-key`), `statuses` |
+| `GET /rfqs` | List, newest first: `id`, `code`, `date` (ISO, site timezone), `date_jalali` (Latin digits), `status`, `status_label`, `mode`, `company`, `city`, `name`, `project_name`, `types[]`, `items_summary`, `items_count`, `files_count`, `modified`. Filters: `since` (post id → newer ids; or an ISO date → submitted after it), `status`, `per_page` (1–100, default 50), `page`. Totals in the body and in `X-WP-Total` / `X-WP-TotalPages`. |
+| `GET /rfqs/<id>` | The summary plus `contact`, `project` (raw keys), `project_rows` (label + display value), `notes` (project description), `items[]` (type, label, qty, raw `specs`, `spec_rows`, `part` for equipment rows), `files[]` (`index`, `name`, `size`, `type`, `available`; never a server path), `product` |
+| `GET /rfqs/<id>/files/<index>` | Streams that file (`Content-Type` by extension, `Content-Disposition: attachment` with the UTF-8 name, `nosniff`). Only indexes of that request's own `_psb_rfq_files`; anything else → 404 |
+| `POST /rfqs/<id>/status` | `status` = one of `new review quoted won lost`. Changes the status, adds a system note «… (از برنامه برآورد)» by «برنامه برآورد» and fires `psb_rfq_status_changed` |
+
+**Auth and protection**
+
+- One dedicated API key, not a user password. It is made in «استعلام‌ها و سفارش‌ها ← برنامه برآورد» (`random_bytes(32)`, base64url, 43 characters) and shown **once**; the page handles the POST itself, so the plain key is never written anywhere.
+- Only `hash_hmac( sha256, key, wp_salt('auth') )` is stored, in option `psb_estimator_api` (**autoload = no**) with the first 4 characters (to recognise it), created date, last-used date and last-used IP. Changing the `AUTH_SALT` in `wp-config.php` invalidates the key; make a new one.
+- The client sends `Authorization: Bearer <key>`. Some cPanel / LiteSpeed / CGI setups strip that header, so `X-PSB-Key: <key>` is accepted too (the app sends both). Compared with `hash_equals`.
+- Plain HTTP is refused (403) unless the site is local (`WP_ENVIRONMENT_TYPE` = `local`, or host localhost / `*.local` / `*.test`). Filter: `psb_estimator_allow_http`.
+- Failed auth is limited per IP: 10 failures in 10 minutes → 429 for every call from that IP (also with the right key) until the window passes. Counter: `psb_rfq_rate( 'est_auth' … )`.
+- Every response: `Cache-Control: no-store …, private` and `X-Robots-Tag: noindex`. `/wp-json/` is already disallowed in robots.txt.
+- «ساخت کلید جدید» replaces the old key at once; «حذف کلید» turns the API off (401 for all calls).
+
+**Data minimisation (owner's choice, keep it this way):** the app gets what sales needs to price and call back: contact **name, company, position, mobile**, city/province, preferred contact channel, items and specs, project data, the description and the attached files. It never gets the visitor's IP or user agent, e-mail, Bale/Telegram ids, the referrer or UTM, the internal notes (`_psb_rfq_notes`), the notification log (`_psb_rfq_log`) or any token. Add a field to the API only after the owner agrees.
 
 ---
 
@@ -254,3 +282,10 @@ export default {
   - تغییر وضعیت گروهی
   - دکمه «خروجی CSV (اکسل)»، که فیلترهای فعلی را رعایت می‌کند
 - **ضد اسپم** بدون سرویس خارجی کار می‌کند: فیلد تله، حداقل زمان پر کردن فرم و سقف تعداد ثبت از هر IP. اگر اسپم زیاد شد، «سؤال امنیتی ساده» را در تنظیمات روشن کنید.
+
+### ۸. اتصال برنامه برآورد
+
+1. در «استعلام‌ها و سفارش‌ها ← برنامه برآورد» دکمه «ساخت کلید جدید» را بزنید و کلید را همان لحظه کپی کنید. کلید فقط یک بار نمایش داده می‌شود.
+2. در برنامه برآورد به «تنظیمات برنامه ← اتصال به سایت» بروید، آدرس سایت (`https://psb.co.ir`) و کلید را وارد کنید و «بررسی اتصال» را بزنید.
+3. اگر پیام «کلید API ارسال نشده است» دیدید، هاست هدر `Authorization` را حذف کرده است. برنامه کلید را در هدر `X-PSB-Key` هم می‌فرستد؛ اگر باز هم خطا بود، پشتیبانی هاست باید عبور هدرهای سفارشی را مجاز کند.
+4. اگر کلید لو رفت یا رایانه‌ای که برنامه روی آن نصب است کنار گذاشته شد، «ساخت کلید جدید» یا «حذف کلید» را بزنید. کلید قبلی بلافاصله از کار می‌افتد.

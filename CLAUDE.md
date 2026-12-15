@@ -42,7 +42,7 @@ wp-content/                 ← git repo root (github koroshmpr/PSB-CO, branch m
 | `otp-login-form.php` | Customer OTP login (`/login/`). `psb_otp_verify()` has attempt caps; admins can't use OTP |
 | `seo.php` | JSON-LD on top of Rank Math (Organization; catalogue items without a price as Service, not Product; FAQ, Breadcrumb; DigitalDocument for approvals/tests) |
 | `ai-visibility/` | `/llms.txt`, `/llms-full.txt`, `/llms/<id>.md`, `/ai.txt`, robots AI rules, dashboard, bot log |
-| `rfq/` | Quote wizard (`page-request-quote.php`), CPT `psb_rfq`, REST `psb/v1/rfq*`, Bale/Telegram/WhatsApp/email/SMS, tracking code `PSB-<jalali year>-NNNN` |
+| `rfq/` | Quote wizard (`page-request-quote.php`), CPT `psb_rfq`, REST `psb/v1/rfq*`, Bale/Telegram/WhatsApp/email/SMS, tracking code `PSB-<jalali year>-NNNN`; `estimator-api.php` = key-protected read API `psb/v1/estimator/*` for the local estimating app (key hash in option `psb_estimator_api`) |
 | `careers/` | «همکاری با ما»: CPT `psb_job` (archive `/careers/`), positions taxonomy `psb_job_position`, private `psb_job_app`, REST `psb/v1/careers/apply`, e-mail/Bale/Telegram via the RFQ bots |
 | `channel-broadcast/` | Published articles → Bale/Telegram channels (photo + 2–3 paragraphs + link buttons), RFQ bot or own bot (`psb_bc_bots`), window 9–18, spacing, gradual queue of old posts (off by default); dashboard «نوشته‌ها ← انتشار در کانال‌ها» + `/panel/channels/` |
 | `equipment/` | «تجهیزات و قطعات برق»: stock items (MCB, rotary switch, terminal) as Woo products with `_psb_eq_*` meta and a model table; own templates (`equipment-single.php`, `equipment-archive.php`), shop band, «لیست استعلام» drawer → RFQ `part` items, routing `psb_eq_route`; all data edited in the dashboard |

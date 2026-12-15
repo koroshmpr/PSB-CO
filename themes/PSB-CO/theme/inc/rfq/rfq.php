@@ -30,6 +30,7 @@ require PSB_RFQ_DIR . '/files.php';
 require PSB_RFQ_DIR . '/notify.php';
 require PSB_RFQ_DIR . '/rest.php';
 require PSB_RFQ_DIR . '/frontend.php';
+require PSB_RFQ_DIR . '/estimator-api.php';
 
 if ( is_admin() ) {
 	require PSB_RFQ_DIR . '/admin.php';
