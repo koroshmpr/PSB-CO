@@ -291,7 +291,7 @@ function psb_eg_make_code( $uid ) {
 /** A link code that ties a chat to a user (dashboard): 8 characters, 2 days. */
 function psb_eg_link_code( $uid ) {
 	$code = strtoupper( substr( bin2hex( random_bytes( 4 ) ), 0, 8 ) );
-	set_transient( 'psb_eg_link_' . $code, $uid, 2 * DAY_IN_SECONDS );
+	set_transient( 'psb_eg_link_' . $code, array( 'uid' => $uid, 'used' => array() ), 2 * DAY_IN_SECONDS );
 	return $code;
 }
 
@@ -345,9 +345,17 @@ function psb_eg_on_text( $ch, $chat, $text, $m ) {
 	$user = psb_eg_user_by_chat( $ch, $chat );
 	// linking: «/start CODE» or the code alone
 	if ( preg_match( '#^(?:/start\s+)?([A-F0-9]{8})$#i', $text, $mm ) ) {
-		$uid = get_transient( 'psb_eg_link_' . strtoupper( $mm[1] ) );
+		$key  = 'psb_eg_link_' . strtoupper( $mm[1] );
+		$link = get_transient( $key );
+		$link = is_array( $link ) ? $link : array( 'uid' => (string) $link, 'used' => array() );
+		$uid  = in_array( $ch, $link['used'], true ) ? '' : $link['uid']; // one code links each messenger once (Bale and Telegram)
 		if ( $uid && psb_eg_user( $uid ) ) {
-			delete_transient( 'psb_eg_link_' . strtoupper( $mm[1] ) );
+			$link['used'][] = $ch;
+			if ( count( $link['used'] ) >= count( PSB_EG_CHANNELS ) ) {
+				delete_transient( $key );
+			} else {
+				set_transient( $key, $link, 2 * DAY_IN_SECONDS );
+			}
 			$users                       = psb_eg_users();
 			$users[ $uid ]['chats'][ $ch ] = $chat;
 			psb_eg_save_users( $users );
