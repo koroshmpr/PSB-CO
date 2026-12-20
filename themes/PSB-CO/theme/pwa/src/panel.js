@@ -549,6 +549,7 @@
 
 	/* ---------------- estimating app: devices, online, approvals, report ---------------- */
 	var EG_COLORS = { active: '#15803d', pending: '#d97706', revoked: '#b91c1c', rejected: '#64748b' };
+	var egTab = 'overview';
 	function guardScreen() {
 		setTitle('امنیت برنامه برآورد');
 		fill(main, skel(4));
@@ -607,7 +608,12 @@
 				btns);
 		}
 		function draw(d) {
-			var out = [];
+			var out = [], tabs = h('div', { class: 'op-seg', role: 'tablist', style: 'position:sticky;top:0;z-index:2' });
+			fill(tabs, [['overview', 'کلی' + (d.pending.length ? ' (' + num(d.pending.length) + ')' : '')], ['devices', 'دستگاه‌ها'], ['users', 'کاربران'], ['report', 'گزارش']].map(function (t) {
+				return h('button', { type: 'button', role: 'tab', 'aria-pressed': egTab === t[0] ? 'true' : 'false', text: t[1], onclick: function () { egTab = t[0]; draw(d); } });
+			}));
+			out.push(tabs);
+			var T = egTab;
 			if (d.forced) out.push(h('p', { class: 'op-alert', text: 'سیستم با کلید اضطراری wp-config خاموش است؛ تغییر وضعیت این‌جا اثری ندارد.' }));
 			var seg = h('div', { class: 'op-seg', role: 'group', 'aria-label': 'وضعیت سیستم' }, Object.keys(d.modes).map(function (m) {
 				return h('button', { type: 'button', 'aria-pressed': d.modeSaved === m ? 'true' : 'false', text: m === 'observe' ? 'فقط دیدن' : d.modes[m], onclick: function (e) {
@@ -615,20 +621,27 @@
 					op(e.currentTarget, { op: 'mode', mode: m }, 'وضعیت سیستم «' + d.modes[m] + '» شود؟' + (m === 'enforce' ? ' برنامه روی دستگاه‌های تأییدنشده بسته می‌شود.' : ''));
 				} });
 			}));
-			out.push(card('وضعیت سیستم', [seg,
+			if (T === 'overview') out.push(card('وضعیت سیستم', [seg,
 				h('div', { class: 'op-grid' }, stat(d.online, 'آنلاین الان'), stat(d.active, 'دستگاه مجاز'), stat(d.pending.length, 'در انتظار')),
 				h('p', { class: 'op-small op-muted', style: 'margin:6px 0 0', text: 'کار امروز: ' + d.minutes + ' · سقف هر نفر ' + num(d.maxDev) + ' دستگاه' })]));
-			if (d.pending.length) out.push(card('درخواست‌های تأیید', h('ul', { class: 'op-list' }, d.pending.map(function (x) { return devRow(x, true, d.users); })), h('small', { text: num(d.pending.length) })));
-			out.push(card('دستگاه‌ها', d.devices.length ? h('ul', { class: 'op-list' }, d.devices.map(function (x) { return devRow(x, false, d.users); })) : empty('هنوز دستگاهی تأیید نشده است.')));
-			out.push(card('گزارش امروز', [h('pre', { class: 'op-small', style: 'white-space:pre-wrap;font-family:inherit;margin:0', dir: 'auto', text: d.report }),
+			if (T === 'overview') {
+				var on = d.devices.filter(function (x) { return x.online; });
+				out.push(card('آنلاین الان', on.length ? h('ul', { class: 'op-list' }, on.map(function (x) {
+					return h('li', null, h('div', { class: 'op-row' }, h('b', { class: 'op-grow', dir: 'auto', text: x.userName }), h('span', { class: 'op-small op-muted', text: x.seen })),
+						h('div', { class: 'op-small op-muted', dir: 'auto', text: x.name + (x.project ? ' · پروژه: ' + x.project : '') }));
+				})) : empty('الان کسی با برنامه کار نمی‌کند.')));
+			}
+			if (T === 'overview' && d.pending.length) out.push(card('درخواست‌های تأیید', h('ul', { class: 'op-list' }, d.pending.map(function (x) { return devRow(x, true, d.users); })), h('small', { text: num(d.pending.length) })));
+			if (T === 'devices') out.push(card('دستگاه‌ها', d.devices.length ? h('ul', { class: 'op-list' }, d.devices.map(function (x) { return devRow(x, false, d.users); })) : empty('هنوز دستگاهی تأیید نشده است.')));
+			if (T === 'report') out.push(card('گزارش امروز', [h('pre', { class: 'op-small', style: 'white-space:pre-wrap;font-family:inherit;margin:0', dir: 'auto', text: d.report }),
 				h('div', { class: 'op-btns', style: 'margin-top:8px' }, h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'فرستادن به بات', onclick: function (e) { op(e.currentTarget, { op: 'report_now' }); } }))]));
-			if (d.days.length) out.push(card('روزهای اخیر', h('ul', { class: 'op-list' }, d.days.map(function (x) {
+			if (T === 'report' && d.days.length) out.push(card('روزهای اخیر', h('ul', { class: 'op-list' }, d.days.map(function (x) {
 				return h('li', null, h('div', { class: 'op-row' }, h('span', { class: 'op-grow', text: x.label }), h('b', { text: x.minutes })),
 					h('div', { class: 'op-small op-muted', dir: 'auto', text: x.users + (x.projects ? ' · ' + x.projects : '') }));
 			}))));
 			var uName = h('input', { class: 'op-input', placeholder: 'نام کاربر تازه', 'aria-label': 'نام' });
 			var uRole = h('select', { class: 'op-input', 'aria-label': 'نقش' }, h('option', { value: 'admin', text: 'مدیر' }), h('option', { value: 'user', text: 'کاربر' }));
-			out.push(card('کاربران و بات', [
+			if (T === 'users') out.push(card('کاربران و بات', [
 				d.users.length ? h('ul', { class: 'op-list' }, d.users.map(function (u) {
 					return h('li', null,
 						h('div', { class: 'op-row' }, h('span', { class: 'op-grow op-title', dir: 'auto', text: u.name }), h('span', { class: 'op-small op-muted', text: (u.admin ? 'مدیر' : 'کاربر') + ' · ' + num(u.devices) + ' دستگاه' })),
@@ -643,7 +656,7 @@
 					h('button', { class: 'op-btn op-btn--sm op-btn--primary', type: 'button', text: 'افزودن کاربر', onclick: function (e) { if (uName.value.trim()) op(e.currentTarget, { op: 'add_user', name: uName.value.trim(), role: uRole.value }); } })),
 				h('p', { class: 'op-small op-muted', text: d.bots.map(function (b) { return 'بات ' + b.label + ': ' + (b.ready ? (b.own ? 'بات جداگانهٔ امنیت' : 'بات استعلام‌ها') : 'تنظیم نشده'); }).join(' · ') }),
 			]));
-			out.push(card('رویدادها', d.log.length ? h('ul', { class: 'op-list' }, d.log.map(function (l) {
+			if (T === 'report') out.push(card('رویدادها', d.log.length ? h('ul', { class: 'op-list' }, d.log.map(function (l) {
 				return h('li', null, h('div', { class: l.warn ? 'op-bad' : null, dir: 'auto', text: l.text }), h('div', { class: 'op-small op-muted', text: l.ago }));
 			})) : empty('هنوز رویدادی ثبت نشده است.')));
 			out.push(h('p', { class: 'op-small op-muted' }, 'تنظیمات (مهلت بدون اینترنت، بات، کلید امضا) در ', h('a', { href: d.adminUrl, target: '_blank', rel: 'noopener', text: 'پیشخوان' }), '.'));

@@ -26,8 +26,8 @@ Nothing has to be deleted to stop the system.
 | `rest.php` | The app's endpoints and the bot webhook. |
 | `report.php` | Daily report (hourly cron; sent once a day at or after `report_hour`). |
 | `actions.php` | `psb_eg_do()`: the management actions shared by the dashboard and the mobile panel. |
-| `admin.php` | Dashboard page (admin-ui kit). |
-| `panel.php` | Mobile panel `/panel/estimator/` (admins only): `GET`/`POST psb-panel/v1/guard`. It offers the same actions except settings, bot tokens and keys. The screen is `guardScreen()` in `theme/pwa/src/panel.js`. |
+| `admin.php` | Dashboard page (admin-ui kit) in tabs (`?tab=`): نمای کلی, دستگاه‌ها, کاربران و بات, گزارش کار, رویدادها, تنظیمات. Each settings card is saved on its own (`settings` + `part` general / report / bots). |
+| `panel.php` | Mobile panel `/panel/estimator/` (admins only): `GET`/`POST psb-panel/v1/guard`. It offers the same actions except settings, bot tokens and keys. The screen is `guardScreen()` in `theme/pwa/src/panel.js`, with tabs کلی / دستگاه‌ها / کاربران / گزارش. |
 
 **Options:**
 - `psb_eg_settings`, `psb_eg_users`, `psb_eg_devices`, `psb_eg_activity` (90 days), `psb_eg_log` (500 entries);

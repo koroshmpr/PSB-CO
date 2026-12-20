@@ -128,6 +128,12 @@ a.psb-ui-tile:hover{border-color:#14171C;color:inherit}
 .psb-ui-seg label:first-child span{border-inline-start:0}
 .psb-ui-seg input:checked+span{background:#14171C;color:#fff}
 .psb-ui-seg input:focus-visible+span{outline:2px solid #D60F1A;outline-offset:-2px}
+.psb-ui-tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid #D9DEE5;margin:0 0 16px}
+.psb-ui-tabs a{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;font-size:13px;font-weight:600;color:#525C6B;text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.psb-ui-tabs a:hover{color:#14171C}
+.psb-ui-tabs a[aria-current=page]{color:#14171C;border-bottom-color:#D60F1A}
+.psb-ui-tabs a b{font-size:11px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#F3F5F8;color:#525C6B;display:inline-flex;align-items:center;justify-content:center}
+.psb-ui-tabs a b.is-warn{background:#D60F1A;color:#fff}
 .psb-ui code{font-size:12px;background:#F3F5F8;border-radius:4px;padding:1px 5px}
 .psb-ui details.psb-ui-how{margin-top:12px;border:1px solid #EEF1F4;border-radius:6px;padding:8px 12px;background:#FAFBFC}
 .psb-ui details.psb-ui-how summary{cursor:pointer;font-weight:600;font-size:13px}
@@ -201,6 +207,22 @@ function psb_ui_pill( $text, $state = '' ) {
 /** Switch (checkbox, value 1). $card = dims the surrounding card when off. */
 function psb_ui_switch( $name, $on, $label = '', $card = false ) {
 	return '<label class="psb-ui-sw"><input type="checkbox" name="' . esc_attr( $name ) . '" value="1" ' . checked( (bool) $on, true, false ) . ( $card ? ' data-ui-card-switch' : '' ) . '><i></i>' . ( '' !== $label ? '<span>' . esc_html( $label ) . '</span>' : '' ) . '</label>';
+}
+
+/**
+ * Tab bar of a screen (server side: each tab is its own page load, `?tab=`).
+ *
+ * @param array  $tabs id => [label, badge count|'' , badge state ''|warn].
+ * @param string $cur  Current tab id.
+ * @param string $base URL without the tab argument.
+ */
+function psb_ui_tabs( $tabs, $cur, $base ) {
+	echo '<nav class="psb-ui-tabs" aria-label="بخش‌ها">';
+	foreach ( $tabs as $id => $t ) {
+		$badge = isset( $t[1] ) && '' !== (string) $t[1] ? '<b class="' . esc_attr( $t[2] ?? '' ? 'is-' . $t[2] : '' ) . '">' . esc_html( psb_ui_n( $t[1] ) ) . '</b>' : '';
+		echo '<a href="' . esc_url( add_query_arg( 'tab', $id, $base ) ) . '"' . ( $id === $cur ? ' aria-current="page"' : '' ) . '>' . esc_html( $t[0] ) . $badge . '</a>'; // phpcs:ignore
+	}
+	echo '</nav>';
 }
 
 /** Side navigation box: list of [id, label, state|null]. */

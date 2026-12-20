@@ -118,34 +118,46 @@ function psb_eg_do( $a, $in, $who, $via ) {
 			$sent = psb_eg_notify_user( $uid, '🔑 کد ورود برنامهٔ برآورد: ' . $code . "\nاین کد ۱۰ دقیقه اعتبار دارد." );
 			return array( 'ok', 'کد ورود ' . psb_eg_user_name( $uid ) . ': ' . $code . ' (۱۰ دقیقه)' . ( $sent ? ' — به بات او هم فرستاده شد.' : '' ), array( 'code' => $code ) );
 		case 'settings':
-			$ch = (array) ( $in['channels'] ?? array() );
-			psb_eg_save_settings(
-				array(
+			// one card at a time: only the fields of the part that was sent are changed
+			$part = sanitize_key( (string) ( $in['part'] ?? '' ) );
+			$s    = array();
+			if ( 'general' === $part ) {
+				$s = array(
 					'offline_days' => max( 1, min( 60, (int) ( $in['offline_days'] ?? 7 ) ) ),
 					'max_devices'  => max( 1, min( 10, (int) ( $in['max_devices'] ?? 3 ) ) ),
-					'report'       => empty( $in['report'] ) ? 0 : 1,
-					'report_hour'  => max( 0, min( 23, (int) ( $in['report_hour'] ?? 21 ) ) ),
-					'beat_min'     => max( 1, min( 30, (int) ( $in['beat_min'] ?? 5 ) ) ),
-					'inbound'      => 'poll' === ( $in['inbound'] ?? '' ) ? 'poll' : 'webhook',
-					'channels'     => array( 'bale' => empty( $ch['bale'] ) ? 0 : 1, 'telegram' => empty( $ch['telegram'] ) ? 0 : 1 ),
-				)
-			);
-			$bin = isset( $in['bots'] ) && is_array( $in['bots'] ) ? $in['bots'] : array();
-			foreach ( array_keys( PSB_EG_CHANNELS ) as $c ) {
-				$b = isset( $bin[ $c ] ) && is_array( $bin[ $c ] ) ? $bin[ $c ] : array();
-				if ( 'own' === ( $b['mode'] ?? '' ) ) {
-					$tok  = preg_replace( '/\s+/', '', (string) ( $b['token'] ?? '' ) );
-					$tok  = '' !== $tok && preg_match( '/^[A-Za-z0-9:_\-]{20,200}$/', $tok ) ? $tok : psb_eg_own_bots()[ $c ]['token'];
-					$base = esc_url_raw( trim( (string) ( $b['base'] ?? '' ) ), array( 'https', 'http' ) );
-					if ( '' !== $tok ) {
-						psb_eg_save_own_bot( $c, $tok, $base ? untrailingslashit( $base ) : '' );
+					'beat_min'     => max( 1, min( 30, (int) ( $in['beat_min'] ?? 10 ) ) ),
+				);
+			} elseif ( 'report' === $part ) {
+				$s = array(
+					'report'      => empty( $in['report'] ) ? 0 : 1,
+					'report_hour' => max( 0, min( 23, (int) ( $in['report_hour'] ?? 21 ) ) ),
+				);
+			} elseif ( 'bots' === $part ) {
+				$ch = (array) ( $in['channels'] ?? array() );
+				$s  = array(
+					'inbound'  => 'poll' === ( $in['inbound'] ?? '' ) ? 'poll' : 'webhook',
+					'channels' => array( 'bale' => empty( $ch['bale'] ) ? 0 : 1, 'telegram' => empty( $ch['telegram'] ) ? 0 : 1 ),
+				);
+				$bin = isset( $in['bots'] ) && is_array( $in['bots'] ) ? $in['bots'] : array();
+				foreach ( array_keys( PSB_EG_CHANNELS ) as $c ) {
+					$b = isset( $bin[ $c ] ) && is_array( $bin[ $c ] ) ? $bin[ $c ] : array();
+					if ( 'own' === ( $b['mode'] ?? '' ) ) {
+						$tok  = preg_replace( '/\s+/', '', (string) ( $b['token'] ?? '' ) );
+						$tok  = '' !== $tok && preg_match( '/^[A-Za-z0-9:_\-]{20,200}$/', $tok ) ? $tok : psb_eg_own_bots()[ $c ]['token'];
+						$base = esc_url_raw( trim( (string) ( $b['base'] ?? '' ) ), array( 'https', 'http' ) );
+						if ( '' !== $tok ) {
+							psb_eg_save_own_bot( $c, $tok, $base ? untrailingslashit( $base ) : '' );
+						}
+					} elseif ( isset( $b['mode'] ) ) {
+						psb_eg_save_own_bot( $c, '', '' );
 					}
-				} elseif ( isset( $b['mode'] ) ) {
-					psb_eg_save_own_bot( $c, '', '' );
 				}
+			} else {
+				return array( 'bad', 'بخش تنظیمات نامعتبر.' );
 			}
-			psb_eg_log( 'settings', 'تنظیمات ذخیره شد (' . $by . ')' );
-			return array( 'ok', 'تنظیمات ذخیره شد.' );
+			psb_eg_save_settings( $s );
+			psb_eg_log( 'settings', 'تنظیمات ' . array( 'general' => 'عمومی', 'report' => 'گزارش روزانه', 'bots' => 'بات‌ها' )[ $part ] . ' ذخیره شد (' . $by . ')' );
+			return array( 'ok', 'ذخیره شد.' );
 		case 'hook_on':
 		case 'hook_off':
 			$ch = sanitize_key( ( $in['ch'] ?? '' ) );
