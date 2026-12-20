@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const PSB_EG_PANEL_OPS = array( 'mode', 'approve', 'reject', 'revoke', 'rename', 'delete', 'add_user', 'role', 'del_user', 'link', 'unlink', 'code', 'poll', 'report_now' );
+const PSB_EG_PANEL_OPS = array( 'mode', 'approve', 'reject', 'revoke', 'rename', 'assign', 'delete', 'add_user', 'role', 'del_user', 'link', 'unlink', 'code', 'poll', 'report_now' );
 
 function psb_eg_panel_can() {
 	return ( function_exists( 'psb_panel_can' ) ? psb_panel_can() : true ) && current_user_can( 'manage_options' );

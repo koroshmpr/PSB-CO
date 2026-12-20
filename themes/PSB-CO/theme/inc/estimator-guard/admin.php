@@ -146,6 +146,13 @@ function psb_eg_admin_page() {
 			echo '<td>' . psb_ui_pill( $on ? 'آنلاین' : psb_eg_status_label( $d['status'] ), $on ? 'ok' : ( 'active' === $d['status'] ? '' : 'bad' ) ) . ( $on && $d['project'] ? '<small>پروژه: ' . esc_html( $d['project'] ) . '</small>' : '' ) . '</td>'; // phpcs:ignore
 			echo '<td>' . esc_html( psb_eg_ago( $d['last_seen'] ) ) . '<small dir="ltr">' . esc_html( 'v' . $d['version'] . ' · ' . $d['platform'] . ' · ' . $d['last_ip'] ) . '</small></td><td>';
 			echo '<form method="post" class="psb-eg-f">' . wp_nonce_field( 'psb_eg', '_wpnonce', true, false ) . '<input type="hidden" name="eg_action" value="rename"><input type="hidden" name="device" value="' . esc_attr( $d['id'] ) . '"><input class="psb-eg-in" name="name" value="' . esc_attr( $d['name'] ) . '"> <button class="button">اسم</button></form>'; // phpcs:ignore
+			if ( count( $users ) > 1 ) {
+				$opts = '';
+				foreach ( $users as $u ) {
+					$opts .= '<option value="' . esc_attr( $u['id'] ) . '"' . selected( $u['id'], $d['user'], false ) . '>' . esc_html( $u['name'] ) . '</option>';
+				}
+				echo '<form method="post" class="psb-eg-f">' . wp_nonce_field( 'psb_eg', '_wpnonce', true, false ) . '<input type="hidden" name="eg_action" value="assign"><input type="hidden" name="device" value="' . esc_attr( $d['id'] ) . '"><select name="user">' . $opts . '</select> <button class="button">انتقال</button></form>'; // phpcs:ignore
+			}
 			if ( 'active' === $d['status'] ) {
 				echo psb_eg_btn( 'revoke', 'قطع', array( 'device' => $d['id'] ), 'button', 'دسترسی این دستگاه قطع شود؟' ); // phpcs:ignore
 			} else {

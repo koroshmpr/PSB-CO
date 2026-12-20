@@ -584,6 +584,14 @@
 					h('button', { class: 'op-btn op-btn--sm op-btn--primary', type: 'button', text: 'تأیید', onclick: function (e) { op(e.currentTarget, { op: 'approve', device: d.id, user: sel.value }); } }),
 					h('button', { class: 'op-btn op-btn--sm op-btn--danger', type: 'button', text: 'رد', onclick: function (e) { op(e.currentTarget, { op: 'reject', device: d.id }, 'درخواست «' + d.name + '» رد شود؟'); } })]);
 			} else {
+				if (users.length > 1) {
+					var to = h('select', { class: 'op-input', 'aria-label': 'کاربر این دستگاه', onchange: function (e) {
+						var u = users.filter(function (x) { return x.id === e.target.value; })[0];
+						if (u && confirm('دستگاه «' + d.name + '» به ' + u.name + ' منتقل شود؟')) op(e.target, { op: 'assign', device: d.id, user: u.id });
+						else e.target.value = d.user;
+					} }, users.map(function (u) { return h('option', { value: u.id, selected: u.id === d.user ? true : null, text: 'کاربر: ' + u.name }); }));
+					add(btns, to);
+				}
 				add(btns, [
 					h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'تغییر اسم', onclick: function (e) { var n = prompt('اسم تازهٔ دستگاه', d.name); if (n && n.trim()) op(e.currentTarget, { op: 'rename', device: d.id, name: n.trim() }); } }),
 					d.status === 'active'

@@ -49,6 +49,9 @@ function psb_eg_do( $a, $in, $who, $via ) {
 		case 'rename':
 			$r = psb_eg_rename_device( $dev, $txt( 'name', 40 ), $by );
 			return array( $r[0] ? 'ok' : 'bad', $r[1] );
+		case 'assign':
+			$r = psb_eg_assign_device( $dev, $uid, $by );
+			return array( $r[0] ? 'ok' : 'bad', $r[1] );
 		case 'delete':
 			$all = psb_eg_devices();
 			if ( isset( $all[ $dev ] ) ) {

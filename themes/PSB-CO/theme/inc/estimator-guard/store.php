@@ -244,6 +244,37 @@ function psb_eg_set_status( $device_id, $status, $by ) {
 	return array( true, $verb . ' «' . $d['name'] . '» انجام شد.' );
 }
 
+/**
+ * Move a device to another user (kept active / revoked as it is; the device limit counts for an active one). A user
+ * left with no device and no linked bot chat (e.g. made from a computer's login name) is removed.
+ */
+function psb_eg_assign_device( $device_id, $uid, $by ) {
+	$d = psb_eg_device( $device_id );
+	if ( ! $d || ! psb_eg_user( $uid ) ) {
+		return array( false, 'دستگاه یا کاربر پیدا نشد.' );
+	}
+	if ( $d['user'] === $uid ) {
+		return array( true, 'دستگاه همین حالا برای ' . psb_eg_user_name( $uid ) . ' است.' );
+	}
+	$max = max( 1, (int) psb_eg_settings()['max_devices'] );
+	if ( 'active' === $d['status'] && count( psb_eg_user_devices( $uid ) ) >= $max ) {
+		return array( false, psb_eg_user_name( $uid ) . ' همین حالا ' . psb_eg_fa( $max ) . ' دستگاه مجاز دارد؛ اول یکی را قطع کنید.' );
+	}
+	$old = $d['user'];
+	psb_eg_update_device( $device_id, array( 'user' => $uid ) );
+	psb_eg_log( 'assign', 'دستگاه «' . $d['name'] . '»: ' . psb_eg_user_name( $old ) . ' ← ' . psb_eg_user_name( $uid ) . ' (' . $by . ')' );
+	$msg  = 'دستگاه «' . $d['name'] . '» به ' . psb_eg_user_name( $uid ) . ' منتقل شد.';
+	$prev = psb_eg_user( $old );
+	if ( $prev && ! psb_eg_user_devices( $old, null ) && ! array_filter( (array) $prev['chats'] ) ) {
+		$users = psb_eg_users();
+		unset( $users[ $old ] );
+		psb_eg_save_users( $users );
+		psb_eg_log( 'user', 'حذف کاربر بی‌دستگاه ' . $prev['name'] );
+		$msg .= ' کاربر «' . $prev['name'] . '» که دستگاه دیگری نداشت حذف شد.';
+	}
+	return array( true, $msg );
+}
+
 function psb_eg_rename_device( $device_id, $name, $by ) {
 	$name = psb_eg_clean( $name, 40 );
 	$d    = psb_eg_device( $device_id );
