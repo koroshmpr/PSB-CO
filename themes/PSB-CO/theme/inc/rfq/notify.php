@@ -460,6 +460,11 @@ function psb_rfq_bot_updates( $ch, $cfg ) {
 	}
 	$r = psb_rfq_bot_call( $ch, $cfg, 'getUpdates', array( 'limit' => 50 ) );
 	if ( ! $r[0] ) {
+		// The estimator guard may have set a webhook on this bot (getUpdates is refused then): show the chats it saw.
+		$seen = function_exists( 'psb_eg_get' ) ? psb_eg_get( 'psb_eg_seen_chats' ) : array();
+		if ( ! empty( $seen[ $ch ] ) ) {
+			return array( true, 'چت‌های شناسایی‌شده: ' . implode( ' | ', $seen[ $ch ] ) );
+		}
 		return array( false, $r[1] );
 	}
 	$chats = array();
@@ -471,6 +476,9 @@ function psb_rfq_bot_updates( $ch, $cfg ) {
 				$chats[ (string) $chat['id'] ] = $chat['id'] . ' — ' . $name . ' (' . ( isset( $chat['type'] ) ? $chat['type'] : '' ) . ')';
 			}
 		}
+	}
+	if ( function_exists( 'psb_eg_get' ) ) { // updates the estimator guard already read (poll or webhook)
+		$chats += (array) ( psb_eg_get( 'psb_eg_seen_chats' )[ $ch ] ?? array() );
 	}
 	if ( ! $chats ) {
 		return array( false, 'هنوز پیامی به ربات نرسیده است. ابتدا در ' . ( 'bale' === $ch ? 'بله' : 'تلگرام' ) . ' به ربات پیام دهید (یا آن را به گروه اضافه و در گروه پیامی بفرستید) و دوباره امتحان کنید.' );
