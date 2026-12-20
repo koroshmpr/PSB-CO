@@ -16,13 +16,59 @@ defined( 'ABSPATH' ) || exit;
 
 const PSB_EG_CHANNELS = array( 'bale' => 'بله', 'telegram' => 'تلگرام' );
 
-/** RFQ bot config of a channel when the guard may use it, else null. */
+/**
+ * The guard's own bots (option psb_eg_bots, autoload no, never shown in full): per channel a token and an optional
+ * API base. Recommended: a separate bot, so approvals and reports never mix with the sales notifications and the
+ * webhook never touches the RFQ bot. Empty token = the RFQ bot (استعلام‌ها ← اتصال بات‌ها) is used.
+ */
+function psb_eg_own_bots() {
+	$b = get_option( 'psb_eg_bots', array() );
+	$b = is_array( $b ) ? $b : array();
+	foreach ( array_keys( PSB_EG_CHANNELS ) as $ch ) {
+		$b[ $ch ] = array_merge( array( 'token' => '', 'base' => '' ), isset( $b[ $ch ] ) && is_array( $b[ $ch ] ) ? $b[ $ch ] : array() );
+	}
+	return $b;
+}
+
+function psb_eg_uses_own_bot( $ch ) {
+	return '' !== psb_eg_own_bots()[ $ch ]['token'];
+}
+
+/** Save a channel's own bot ('' token = back to the RFQ bot). A new bot starts with fresh offsets and name. */
+function psb_eg_save_own_bot( $ch, $token, $base ) {
+	$bots = psb_eg_own_bots();
+	$old  = $bots[ $ch ]['token'];
+	$bots[ $ch ] = array( 'token' => $token, 'base' => $base );
+	if ( false === get_option( 'psb_eg_bots', false ) ) {
+		add_option( 'psb_eg_bots', $bots, '', 'no' );
+	} else {
+		update_option( 'psb_eg_bots', $bots, false );
+	}
+	if ( $old !== $token ) {
+		$off = psb_eg_get( 'psb_eg_offsets' );
+		unset( $off[ $ch ] );
+		psb_eg_put( 'psb_eg_offsets', $off );
+		delete_transient( 'psb_eg_botname_' . $ch );
+		delete_transient( 'psb_eg_hooked_' . $ch );
+		psb_eg_log( 'bot', 'بات ' . PSB_EG_CHANNELS[ $ch ] . ': ' . ( '' !== $token ? 'بات جداگانهٔ امنیت' : 'بات استعلام‌ها' ) );
+	}
+}
+
+/** Bot config of a channel when the guard may use it, else null: the RFQ bot's (base, relay), own token/base if set. */
 function psb_eg_bot_cfg( $ch ) {
 	if ( ! isset( PSB_EG_CHANNELS[ $ch ] ) || empty( psb_eg_settings()['channels'][ $ch ] ) ) {
 		return null;
 	}
 	$all = psb_rfq_channels();
-	return ! empty( $all[ $ch ]['token'] ) ? $all[ $ch ] : null;
+	$cfg = $all[ $ch ] ?? array();
+	$own = psb_eg_own_bots()[ $ch ];
+	if ( '' !== $own['token'] ) {
+		$cfg['token'] = $own['token'];
+		if ( '' !== $own['base'] ) {
+			$cfg['base'] = $own['base'];
+		}
+	}
+	return ! empty( $cfg['token'] ) ? $cfg : null;
 }
 
 function psb_eg_bot( $ch, $method, $params ) {

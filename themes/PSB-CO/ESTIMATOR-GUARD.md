@@ -22,14 +22,14 @@ Nothing has to be deleted to stop the system.
 | `estimator-guard.php` | Loader. It is skipped when the RFQ estimator API is missing. |
 | `store.php` | Settings, mode, users, devices, daily activity, event log. All of it lives in options with autoload off. |
 | `license.php` | Ed25519 keypair (libsodium) and signed licenses `b64url(json).b64url(sig)`. |
-| `bot.php` | Bale and Telegram, using the RFQ bots' tokens from `psb_rfq_channels`: approve/reject buttons, commands, chat linking, webhook or getUpdates polling. |
+| `bot.php` | Bale and Telegram: an own bot per channel (option `psb_eg_bots`, recommended) or the RFQ bot when empty (the Telegram relay always comes from `psb_rfq_channels`): approve/reject buttons, commands, chat linking, webhook or getUpdates polling. |
 | `rest.php` | The app's endpoints and the bot webhook. |
 | `report.php` | Daily report (hourly cron; sent once a day at or after `report_hour`). |
 | `admin.php` | Dashboard page (admin-ui kit). |
 
 **Options:**
 - `psb_eg_settings`, `psb_eg_users`, `psb_eg_devices`, `psb_eg_activity` (90 days), `psb_eg_log` (500 entries);
-- `psb_eg_keys` (holds the private key, so it never leaves the site), `psb_eg_offsets`, `psb_eg_seen_chats`, `psb_eg_report_day`.
+- `psb_eg_bots` (own bot tokens), `psb_eg_keys` (holds the private key, so it never leaves the site), `psb_eg_offsets`, `psb_eg_seen_chats`, `psb_eg_report_day`.
 
 ## App API
 Every route is under `psb/v1/estimator/guard/` and needs the same key as `psb/v1/estimator/*` (`X-PSB-Key`).
@@ -76,4 +76,4 @@ Every route is under `psb/v1/estimator/guard/` and needs the same key as `psb/v1
 ## Data rules
 - Only these are stored: project names, counts, minutes, app version, OS name and last IP.
 - No drawings, BOMs, prices or customer data are sent.
-- Bot tokens stay in `psb_rfq_channels` and are never copied.
+- Bot tokens stay in `psb_eg_bots` (own bot, masked in the dashboard, like `psb_bc_bots`) or `psb_rfq_channels`; never in git or docs.

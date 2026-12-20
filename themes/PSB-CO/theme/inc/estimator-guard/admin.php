@@ -143,6 +143,20 @@ function psb_eg_admin_action() {
 					'channels'     => array( 'bale' => empty( $ch['bale'] ) ? 0 : 1, 'telegram' => empty( $ch['telegram'] ) ? 0 : 1 ),
 				)
 			);
+			$bin = isset( $_POST['bots'] ) && is_array( $_POST['bots'] ) ? wp_unslash( $_POST['bots'] ) : array(); // phpcs:ignore
+			foreach ( array_keys( PSB_EG_CHANNELS ) as $c ) {
+				$b = isset( $bin[ $c ] ) && is_array( $bin[ $c ] ) ? $bin[ $c ] : array();
+				if ( 'own' === ( $b['mode'] ?? '' ) ) {
+					$tok  = preg_replace( '/\s+/', '', (string) ( $b['token'] ?? '' ) );
+					$tok  = '' !== $tok && preg_match( '/^[A-Za-z0-9:_\-]{20,200}$/', $tok ) ? $tok : psb_eg_own_bots()[ $c ]['token'];
+					$base = esc_url_raw( trim( (string) ( $b['base'] ?? '' ) ), array( 'https', 'http' ) );
+					if ( '' !== $tok ) {
+						psb_eg_save_own_bot( $c, $tok, $base ? untrailingslashit( $base ) : '' );
+					}
+				} elseif ( isset( $b['mode'] ) ) {
+					psb_eg_save_own_bot( $c, '', '' );
+				}
+			}
 			psb_eg_log( 'settings', 'تنظیمات ذخیره شد (' . $by . ')' );
 			return array( 'ok', 'تنظیمات ذخیره شد.' );
 		case 'hook_on':
@@ -350,7 +364,18 @@ function psb_eg_admin_page() {
 	foreach ( PSB_EG_CHANNELS as $ch => $label ) {
 		$chs .= psb_ui_switch( 'channels[' . $ch . ']', ! empty( $s['channels'][ $ch ] ), $label . ( psb_eg_bot_cfg( $ch ) || empty( $s['channels'][ $ch ] ) ? '' : ' (توکن تنظیم نشده)' ) ) . ' ';
 	}
-	psb_ui_field( 'بات‌ها', $chs, 'همان بات‌های «اتصال بات‌ها»ی استعلام. گروه‌ها و کانال‌های فروش جواب نمی‌گیرند؛ بات فقط در چت خصوصی کاربران وصل‌شده کار می‌کند.' );
+	psb_ui_field( 'بات‌ها', $chs, 'بات فقط در چت خصوصی کاربران وصل‌شده کار می‌کند؛ گروه‌ها و کانال‌ها جواب نمی‌گیرند.' );
+	foreach ( PSB_EG_CHANNELS as $ch => $label ) {
+		$own = psb_eg_own_bots()[ $ch ];
+		$on  = '' !== $own['token'];
+		psb_ui_field(
+			'بات ' . $label,
+			'<label><input type="radio" name="bots[' . $ch . '][mode]" value="own"' . checked( $on, true, false ) . '> بات جداگانهٔ امنیت (پیشنهادی)</label> &nbsp; <label><input type="radio" name="bots[' . $ch . '][mode]" value="rfq"' . checked( $on, false, false ) . '> همان بات استعلام‌ها</label><br>'
+			. '<input type="password" autocomplete="off" dir="ltr" class="regular-text" name="bots[' . $ch . '][token]" placeholder="' . esc_attr( $on ? 'ذخیره شده ••••' . substr( $own['token'], -4 ) . ' — برای تغییر، توکن تازه' : 'توکن بات تازه' ) . '"> '
+			. '<input type="url" dir="ltr" class="regular-text" name="bots[' . $ch . '][base]" value="' . esc_attr( $own['base'] ) . '" placeholder="API base (اختیاری)">',
+			'بات تازه را در ' . ( 'bale' === $ch ? '«BotFather» بله' : '@BotFather تلگرام' ) . ' بسازید و توکن را این‌جا بگذارید. بعد از عوض‌کردن بات، هر کاربر باید یک بار در بات تازه «شروع» را بزند' . ( 'telegram' === $ch ? '؛ رله و رمز رلهٔ تلگرام از تنظیمات استعلام‌ها استفاده می‌شود' : '' ) . ' و وب‌هوک را دوباره فعال کنید.'
+		);
+	}
 	psb_ui_field( 'دریافت پیام بات', '<label><input type="radio" name="inbound" value="webhook"' . checked( $s['inbound'], 'webhook', false ) . '> وب‌هوک (فوری)</label> &nbsp; <label><input type="radio" name="inbound" value="poll"' . checked( $s['inbound'], 'poll', false ) . '> سرکشی دوره‌ای</label>', 'با وب‌هوک، دکمه‌های بات فوری کار می‌کنند. اگر وب‌هوک به سایت نرسد، پیام‌ها هر ۲ دقیقه و هر بار که برنامه یا این صفحه باز شود خوانده می‌شوند.' );
 	echo '<p><button class="button button-primary">ذخیرهٔ تنظیمات</button></p></form>';
 	foreach ( $bots as $ch ) {
