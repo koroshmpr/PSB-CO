@@ -26,162 +26,19 @@ add_action(
 	21
 );
 
-/** Handle one POST action; returns [type, text] for the notice. */
+/** Handle one dashboard POST; returns [type, html] for the notice. */
 function psb_eg_admin_action() {
 	check_admin_referer( 'psb_eg' );
-	$a   = sanitize_key( wp_unslash( $_POST['eg_action'] ?? '' ) );
-	$by  = wp_get_current_user()->display_name . ' (داشبورد)';
-	$dev = sanitize_text_field( wp_unslash( $_POST['device'] ?? '' ) );
-	$uid = sanitize_key( wp_unslash( $_POST['user'] ?? '' ) );
-	$txt = static function ( $k, $max = 60 ) {
-		return psb_eg_clean( wp_unslash( $_POST[ $k ] ?? '' ), $max );
-	};
-	switch ( $a ) {
-		case 'mode':
-			$m = sanitize_key( wp_unslash( $_POST['mode'] ?? '' ) );
-			if ( psb_eg_set_mode( $m, $by ) ) {
-				psb_eg_notify_admins( '🛡 وضعیت سیستم امنیت برنامهٔ برآورد: ' . psb_eg_mode_label( $m ) . ' (' . wp_get_current_user()->display_name . ')' );
-				return array( 'ok', 'وضعیت سیستم: ' . psb_eg_mode_label( $m ) );
-			}
-			return array( 'bad', 'وضعیت نامعتبر.' );
-		case 'approve':
-			$d = psb_eg_device( $dev );
-			$r = psb_eg_approve( $dev, 'new' === $uid ? '' : $uid, $by, $txt( 'new_name' ) );
-			if ( $r[0] && $d ) {
-				$d = psb_eg_device( $dev );
-				psb_eg_close_request( $d, '✅ تأیید شد در داشبورد توسط ' . wp_get_current_user()->display_name . ' برای ' . psb_eg_user_name( $d['user'] ) );
-				psb_eg_notify_user( $d['user'], '✅ دستگاه «' . $d['name'] . '» برای برنامهٔ برآورد تأیید شد.' );
-			}
-			return array( $r[0] ? 'ok' : 'bad', $r[1] );
-		case 'reject':
-		case 'revoke':
-		case 'pending':
-			$d = psb_eg_device( $dev );
-			$r = psb_eg_set_status( $dev, 'reject' === $a ? 'rejected' : ( 'revoke' === $a ? 'revoked' : 'pending' ), $by );
-			if ( $r[0] && 'reject' === $a ) {
-				psb_eg_close_request( $d, '❌ رد شد در داشبورد' );
-			}
-			return array( $r[0] ? 'ok' : 'bad', $r[1] );
-		case 'rename':
-			$r = psb_eg_rename_device( $dev, $txt( 'name', 40 ), $by );
-			return array( $r[0] ? 'ok' : 'bad', $r[1] );
-		case 'delete':
-			$all = psb_eg_devices();
-			if ( isset( $all[ $dev ] ) ) {
-				psb_eg_log( 'delete', 'حذف دستگاه «' . $all[ $dev ]['name'] . '» (' . $by . ')' );
-				unset( $all[ $dev ] );
-				psb_eg_save_devices( $all );
-				return array( 'ok', 'دستگاه حذف شد. اگر برنامه روی آن دوباره باز شود، درخواست تازه می‌فرستد.' );
-			}
-			return array( 'bad', 'دستگاه پیدا نشد.' );
-		case 'add_user':
-			$id = psb_eg_add_user( $txt( 'name' ), sanitize_key( wp_unslash( $_POST['role'] ?? 'user' ) ) );
-			return $id ? array( 'ok', 'کاربر ثبت شد. برای وصل‌کردن بات، «کد اتصال» را بزنید.' ) : array( 'bad', 'اسم را وارد کنید.' );
-		case 'role':
-			$users = psb_eg_users();
-			if ( isset( $users[ $uid ] ) ) {
-				$users[ $uid ]['role'] = 'admin' === $users[ $uid ]['role'] ? 'user' : 'admin';
-				psb_eg_save_users( $users );
-				psb_eg_log( 'user', $users[ $uid ]['name'] . ' ← ' . ( 'admin' === $users[ $uid ]['role'] ? 'مدیر' : 'کاربر' ) . ' (' . $by . ')' );
-				return array( 'ok', 'نقش ' . $users[ $uid ]['name'] . ' عوض شد.' );
-			}
-			return array( 'bad', 'کاربر پیدا نشد.' );
-		case 'del_user':
-			$users = psb_eg_users();
-			if ( ! isset( $users[ $uid ] ) ) {
-				return array( 'bad', 'کاربر پیدا نشد.' );
-			}
-			foreach ( psb_eg_user_devices( $uid, null ) as $d ) {
-				if ( 'active' === $d['status'] ) {
-					psb_eg_set_status( $d['id'], 'revoked', $by );
-				}
-			}
-			psb_eg_log( 'user', 'حذف کاربر ' . $users[ $uid ]['name'] . ' (' . $by . ')' );
-			unset( $users[ $uid ] );
-			psb_eg_save_users( $users );
-			return array( 'ok', 'کاربر حذف شد و دستگاه‌هایش قطع شدند.' );
-		case 'link':
-			if ( ! psb_eg_user( $uid ) ) {
-				return array( 'bad', 'کاربر پیدا نشد.' );
-			}
-			$code  = psb_eg_link_code( $uid );
-			$parts = array( 'کد اتصال ' . psb_eg_user_name( $uid ) . ': <code dir="ltr">' . esc_html( $code ) . '</code> (دو روز اعتبار دارد). در بات «بله» یا «تلگرام» شرکت همین کد را بفرستید' );
-			foreach ( array( 'bale' => 'https://ble.ir/', 'telegram' => 'https://t.me/' ) as $ch => $base ) {
-				$name = psb_eg_bot_cfg( $ch ) ? psb_eg_bot_username( $ch ) : '';
-				if ( $name ) {
-					$parts[] = '<a href="' . esc_url( $base . $name . '?start=' . $code ) . '" target="_blank" rel="noopener">باز کردن در ' . PSB_EG_CHANNELS[ $ch ] . '</a>';
-				}
-			}
-			return array( 'ok', implode( ' · ', $parts ) . '.' );
-		case 'unlink':
-			$users = psb_eg_users();
-			$ch    = sanitize_key( wp_unslash( $_POST['ch'] ?? '' ) );
-			if ( isset( $users[ $uid ], PSB_EG_CHANNELS[ $ch ] ) ) {
-				$users[ $uid ]['chats'][ $ch ] = '';
-				psb_eg_save_users( $users );
-				psb_eg_log( 'link', 'قطع اتصال ' . $users[ $uid ]['name'] . ' از ' . PSB_EG_CHANNELS[ $ch ] . ' (' . $by . ')' );
-				return array( 'ok', 'اتصال بات برداشته شد.' );
-			}
-			return array( 'bad', 'پیدا نشد.' );
-		case 'code':
-			if ( ! psb_eg_user( $uid ) ) {
-				return array( 'bad', 'کاربر پیدا نشد.' );
-			}
-			$code = psb_eg_make_code( $uid );
-			$sent = psb_eg_notify_user( $uid, '🔑 کد ورود برنامهٔ برآورد: ' . $code . "\nاین کد ۱۰ دقیقه اعتبار دارد." );
-			return array( 'ok', 'کد ورود ' . psb_eg_user_name( $uid ) . ': <code dir="ltr">' . $code . '</code> (۱۰ دقیقه)' . ( $sent ? ' — به بات او هم فرستاده شد.' : '' ) );
-		case 'settings':
-			$ch = (array) ( $_POST['channels'] ?? array() );
-			psb_eg_save_settings(
-				array(
-					'offline_days' => max( 1, min( 60, (int) ( $_POST['offline_days'] ?? 7 ) ) ),
-					'max_devices'  => max( 1, min( 10, (int) ( $_POST['max_devices'] ?? 3 ) ) ),
-					'report'       => empty( $_POST['report'] ) ? 0 : 1,
-					'report_hour'  => max( 0, min( 23, (int) ( $_POST['report_hour'] ?? 21 ) ) ),
-					'beat_min'     => max( 1, min( 30, (int) ( $_POST['beat_min'] ?? 5 ) ) ),
-					'inbound'      => 'poll' === ( $_POST['inbound'] ?? '' ) ? 'poll' : 'webhook',
-					'channels'     => array( 'bale' => empty( $ch['bale'] ) ? 0 : 1, 'telegram' => empty( $ch['telegram'] ) ? 0 : 1 ),
-				)
-			);
-			$bin = isset( $_POST['bots'] ) && is_array( $_POST['bots'] ) ? wp_unslash( $_POST['bots'] ) : array(); // phpcs:ignore
-			foreach ( array_keys( PSB_EG_CHANNELS ) as $c ) {
-				$b = isset( $bin[ $c ] ) && is_array( $bin[ $c ] ) ? $bin[ $c ] : array();
-				if ( 'own' === ( $b['mode'] ?? '' ) ) {
-					$tok  = preg_replace( '/\s+/', '', (string) ( $b['token'] ?? '' ) );
-					$tok  = '' !== $tok && preg_match( '/^[A-Za-z0-9:_\-]{20,200}$/', $tok ) ? $tok : psb_eg_own_bots()[ $c ]['token'];
-					$base = esc_url_raw( trim( (string) ( $b['base'] ?? '' ) ), array( 'https', 'http' ) );
-					if ( '' !== $tok ) {
-						psb_eg_save_own_bot( $c, $tok, $base ? untrailingslashit( $base ) : '' );
-					}
-				} elseif ( isset( $b['mode'] ) ) {
-					psb_eg_save_own_bot( $c, '', '' );
-				}
-			}
-			psb_eg_log( 'settings', 'تنظیمات ذخیره شد (' . $by . ')' );
-			return array( 'ok', 'تنظیمات ذخیره شد.' );
-		case 'hook_on':
-		case 'hook_off':
-			$ch = sanitize_key( wp_unslash( $_POST['ch'] ?? '' ) );
-			if ( ! isset( PSB_EG_CHANNELS[ $ch ] ) ) {
-				return array( 'bad', 'کانال نامعتبر.' );
-			}
-			$r = psb_eg_set_hook( $ch, 'hook_on' === $a );
-			delete_transient( 'psb_eg_hooked_' . $ch );
-			return array( $r[0] ? 'ok' : 'bad', PSB_EG_CHANNELS[ $ch ] . ': ' . $r[1] );
-		case 'poll':
-			foreach ( array_keys( PSB_EG_CHANNELS ) as $ch ) {
-				delete_transient( 'psb_eg_poll_' . $ch );
-			}
-			psb_eg_poll();
-			return array( 'ok', 'پیام‌های تازهٔ بات خوانده شد.' );
-		case 'report_now':
-			$sent = psb_eg_notify_admins( psb_eg_report_text( psb_eg_today() ) );
-			return $sent ? array( 'ok', 'گزارش امروز به ' . psb_eg_fa( count( $sent ) ) . ' چت فرستاده شد.' ) : array( 'bad', 'هیچ مدیری به بات وصل نیست (یا بات تنظیم نشده است).' );
-		case 'renew_keys':
-			psb_eg_keys( true );
-			return array( 'warn', 'کلید امضای تازه ساخته شد. هر برنامه در اولین اتصال مجوز تازه می‌گیرد.' );
+	$in = wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- each field is cleaned in psb_eg_do()
+	$r  = psb_eg_do( (string) ( $in['eg_action'] ?? '' ), $in, wp_get_current_user()->display_name, 'داشبورد' );
+	$h  = esc_html( $r[1] );
+	if ( ! empty( $r[2]['code'] ) ) {
+		$h = str_replace( esc_html( $r[2]['code'] ), '<code dir="ltr">' . esc_html( $r[2]['code'] ) . '</code>', $h );
 	}
-	return array( 'bad', 'کار نامعتبر.' );
+	foreach ( $r[2]['links'] ?? array() as $ch => $url ) {
+		$h .= ' · <a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">باز کردن در ' . esc_html( PSB_EG_CHANNELS[ $ch ] ) . '</a>';
+	}
+	return array( $r[0], $h );
 }
 
 /** A small POST form with hidden fields and one button. */

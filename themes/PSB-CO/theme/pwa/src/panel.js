@@ -178,8 +178,8 @@
 
 	function render() {
 		var r = route(), s = r[0] || '';
-		drawTabs(s === 'requests' || s === 'content' || s === 'forms' || s === 'settings' ? s : s === 'channels' ? 'settings' : '');
-		var screens = { '': home, requests: r[1] ? requestDetail : requests, content: content, forms: forms, settings: settings, stats: B.caps.stats ? statsScreen : home, channels: B.caps.channels ? channels : settings };
+		drawTabs(s === 'requests' || s === 'content' || s === 'forms' || s === 'settings' ? s : s === 'channels' || s === 'estimator' ? 'settings' : '');
+		var screens = { '': home, requests: r[1] ? requestDetail : requests, content: content, forms: forms, settings: settings, stats: B.caps.stats ? statsScreen : home, channels: B.caps.channels ? channels : settings, estimator: B.caps.guard ? guardScreen : settings };
 		(screens[s] || home)(r[1]);
 		main.focus({ preventScroll: true });
 	}
@@ -547,6 +547,102 @@
 		}
 	}
 
+	/* ---------------- estimating app: devices, online, approvals, report ---------------- */
+	var EG_COLORS = { active: '#15803d', pending: '#d97706', revoked: '#b91c1c', rejected: '#64748b' };
+	function guardScreen() {
+		setTitle('امنیت برنامه برآورد');
+		fill(main, skel(4));
+		api('guard').then(draw, fail);
+		function op(btn, body, confirmMsg) {
+			if (confirmMsg && !confirm(confirmMsg)) return;
+			act(btn, api('guard', { method: 'POST', body: body })).then(function (r) {
+				toast(r.message, !r.ok);
+				if (r.data && r.data.code) showCode(r);
+				draw(r.state);
+			});
+		}
+		function showCode(r) {
+			var links = r.data.links || {};
+			var box = card('کد', [
+				h('p', { class: 'op-small', text: r.message }),
+				h('p', { style: 'font-size:28px;font-weight:700;letter-spacing:4px;text-align:center;margin:6px 0', dir: 'ltr', text: r.data.code }),
+				h('div', { class: 'op-btns' },
+					navigator.clipboard ? h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'کپی', onclick: function () { navigator.clipboard.writeText(r.data.code); toast('کپی شد.'); } }) : null,
+					links.bale ? ext(links.bale, 'باز کردن در بله') : null,
+					links.telegram ? ext(links.telegram, 'باز کردن در تلگرام') : null),
+			]);
+			setTimeout(function () { main.insertBefore(box, main.firstChild); window.scrollTo(0, 0); }, 0);
+		}
+		function devRow(d, pending, users) {
+			var meta = [d.platform, d.version ? 'v' + d.version : '', d.ip].filter(Boolean).join(' · ');
+			var btns = h('div', { class: 'op-btns', style: 'margin-top:6px' });
+			if (pending) {
+				var sel = h('select', { class: 'op-input', 'aria-label': 'برای کدام کاربر' },
+					h('option', { value: 'new', text: 'کاربر تازه: ' + d.claimed }),
+					users.map(function (u) { return h('option', { value: u.id, selected: u.name.toLowerCase() === d.claimed.toLowerCase() ? true : null, text: u.name }); }));
+				add(btns, [sel,
+					h('button', { class: 'op-btn op-btn--sm op-btn--primary', type: 'button', text: 'تأیید', onclick: function (e) { op(e.currentTarget, { op: 'approve', device: d.id, user: sel.value }); } }),
+					h('button', { class: 'op-btn op-btn--sm op-btn--danger', type: 'button', text: 'رد', onclick: function (e) { op(e.currentTarget, { op: 'reject', device: d.id }, 'درخواست «' + d.name + '» رد شود؟'); } })]);
+			} else {
+				add(btns, [
+					h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'تغییر اسم', onclick: function (e) { var n = prompt('اسم تازهٔ دستگاه', d.name); if (n && n.trim()) op(e.currentTarget, { op: 'rename', device: d.id, name: n.trim() }); } }),
+					d.status === 'active'
+						? h('button', { class: 'op-btn op-btn--sm op-btn--danger', type: 'button', text: 'قطع', onclick: function (e) { op(e.currentTarget, { op: 'revoke', device: d.id }, 'دسترسی «' + d.name + '» (' + d.userName + ') قطع شود؟'); } })
+						: h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'وصل دوباره', onclick: function (e) { op(e.currentTarget, { op: 'approve', device: d.id, user: d.user || 'new' }); } }),
+					h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'حذف', onclick: function (e) { op(e.currentTarget, { op: 'delete', device: d.id }, 'دستگاه «' + d.name + '» از فهرست حذف شود؟'); } })]);
+			}
+			return h('li', null,
+				h('div', { class: 'op-row' }, h('span', { class: 'op-grow op-title', dir: 'auto', text: (pending ? d.claimed : d.userName) + ' — ' + d.name }),
+					h('span', { class: 'op-pill', style: 'background:' + (d.online ? '#15803d' : EG_COLORS[d.status] || '#64748b'), text: d.online ? 'آنلاین' : d.label })),
+				h('div', { class: 'op-small op-muted', dir: 'auto', text: (pending ? 'درخواست ' + d.created : 'آخرین خبر ' + d.seen) + (d.online && d.project ? ' · پروژه: ' + d.project : '') }),
+				meta ? h('div', { class: 'op-small op-muted', dir: 'ltr', style: 'text-align:right', text: meta }) : null,
+				btns);
+		}
+		function draw(d) {
+			var out = [];
+			if (d.forced) out.push(h('p', { class: 'op-alert', text: 'سیستم با کلید اضطراری wp-config خاموش است؛ تغییر وضعیت این‌جا اثری ندارد.' }));
+			var seg = h('div', { class: 'op-seg', role: 'group', 'aria-label': 'وضعیت سیستم' }, Object.keys(d.modes).map(function (m) {
+				return h('button', { type: 'button', 'aria-pressed': d.modeSaved === m ? 'true' : 'false', text: m === 'observe' ? 'فقط دیدن' : d.modes[m], onclick: function (e) {
+					if (m === d.modeSaved) return;
+					op(e.currentTarget, { op: 'mode', mode: m }, 'وضعیت سیستم «' + d.modes[m] + '» شود؟' + (m === 'enforce' ? ' برنامه روی دستگاه‌های تأییدنشده بسته می‌شود.' : ''));
+				} });
+			}));
+			out.push(card('وضعیت سیستم', [seg,
+				h('div', { class: 'op-grid' }, stat(d.online, 'آنلاین الان'), stat(d.active, 'دستگاه مجاز'), stat(d.pending.length, 'در انتظار')),
+				h('p', { class: 'op-small op-muted', style: 'margin:6px 0 0', text: 'کار امروز: ' + d.minutes + ' · سقف هر نفر ' + num(d.maxDev) + ' دستگاه' })]));
+			if (d.pending.length) out.push(card('درخواست‌های تأیید', h('ul', { class: 'op-list' }, d.pending.map(function (x) { return devRow(x, true, d.users); })), h('small', { text: num(d.pending.length) })));
+			out.push(card('دستگاه‌ها', d.devices.length ? h('ul', { class: 'op-list' }, d.devices.map(function (x) { return devRow(x, false, d.users); })) : empty('هنوز دستگاهی تأیید نشده است.')));
+			out.push(card('گزارش امروز', [h('pre', { class: 'op-small', style: 'white-space:pre-wrap;font-family:inherit;margin:0', dir: 'auto', text: d.report }),
+				h('div', { class: 'op-btns', style: 'margin-top:8px' }, h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'فرستادن به بات', onclick: function (e) { op(e.currentTarget, { op: 'report_now' }); } }))]));
+			if (d.days.length) out.push(card('روزهای اخیر', h('ul', { class: 'op-list' }, d.days.map(function (x) {
+				return h('li', null, h('div', { class: 'op-row' }, h('span', { class: 'op-grow', text: x.label }), h('b', { text: x.minutes })),
+					h('div', { class: 'op-small op-muted', dir: 'auto', text: x.users + (x.projects ? ' · ' + x.projects : '') }));
+			}))));
+			var uName = h('input', { class: 'op-input', placeholder: 'نام کاربر تازه', 'aria-label': 'نام' });
+			var uRole = h('select', { class: 'op-input', 'aria-label': 'نقش' }, h('option', { value: 'admin', text: 'مدیر' }), h('option', { value: 'user', text: 'کاربر' }));
+			out.push(card('کاربران و بات', [
+				d.users.length ? h('ul', { class: 'op-list' }, d.users.map(function (u) {
+					return h('li', null,
+						h('div', { class: 'op-row' }, h('span', { class: 'op-grow op-title', dir: 'auto', text: u.name }), h('span', { class: 'op-small op-muted', text: (u.admin ? 'مدیر' : 'کاربر') + ' · ' + num(u.devices) + ' دستگاه' })),
+						h('div', { class: 'op-small', text: 'بله: ' + (u.bale ? 'وصل' : '—') + ' · تلگرام: ' + (u.tg ? 'وصل' : '—') }),
+						h('div', { class: 'op-btns', style: 'margin-top:6px' },
+							h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'کد ورود', onclick: function (e) { op(e.currentTarget, { op: 'code', user: u.id }); } }),
+							h('button', { class: 'op-btn op-btn--sm', type: 'button', text: 'کد اتصال بات', onclick: function (e) { op(e.currentTarget, { op: 'link', user: u.id }); } }),
+							h('button', { class: 'op-btn op-btn--sm', type: 'button', text: u.admin ? 'کاربر عادی شود' : 'مدیر شود', onclick: function (e) { op(e.currentTarget, { op: 'role', user: u.id }); } }),
+							h('button', { class: 'op-btn op-btn--sm op-btn--danger', type: 'button', text: 'حذف', onclick: function (e) { op(e.currentTarget, { op: 'del_user', user: u.id }, u.name + ' حذف و همهٔ دستگاه‌هایش قطع شود؟'); } })));
+				})) : empty('هنوز کاربری ثبت نشده است.'),
+				h('div', { style: 'display:grid;gap:6px;margin-top:10px' }, uName, uRole,
+					h('button', { class: 'op-btn op-btn--sm op-btn--primary', type: 'button', text: 'افزودن کاربر', onclick: function (e) { if (uName.value.trim()) op(e.currentTarget, { op: 'add_user', name: uName.value.trim(), role: uRole.value }); } })),
+				h('p', { class: 'op-small op-muted', text: d.bots.map(function (b) { return 'بات ' + b.label + ': ' + (b.ready ? (b.own ? 'بات جداگانهٔ امنیت' : 'بات استعلام‌ها') : 'تنظیم نشده'); }).join(' · ') }),
+			]));
+			out.push(card('رویدادها', d.log.length ? h('ul', { class: 'op-list' }, d.log.map(function (l) {
+				return h('li', null, h('div', { class: l.warn ? 'op-bad' : null, dir: 'auto', text: l.text }), h('div', { class: 'op-small op-muted', text: l.ago }));
+			})) : empty('هنوز رویدادی ثبت نشده است.')));
+			out.push(h('p', { class: 'op-small op-muted' }, 'تنظیمات (مهلت بدون اینترنت، بات، کلید امضا) در ', h('a', { href: d.adminUrl, target: '_blank', rel: 'noopener', text: 'پیشخوان' }), '.'));
+			fill(main, out);
+		}
+	}
+
 	var installEvt = null;
 	window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; });
 	function settings() {
@@ -572,6 +668,7 @@
 		var navs = [];
 		if (B.caps.channels) navs.push(['channels/', 'انتشار مقاله‌ها در کانال‌های بله و تلگرام']);
 		if (B.caps.stats) navs.push(['stats/', 'آمار بازدید سایت']);
+		if (B.caps.guard) navs.push(['estimator/', 'امنیت برنامه برآورد (دستگاه‌ها، آنلاین‌ها، گزارش)']);
 		if (navs.length) out.push(card('بخش‌ها', h('ul', { class: 'op-list' }, navs.map(function (l) {
 			return h('li', null, h('a', { class: 'op-row', href: B.base + l[0], 'data-nav': '', style: 'text-decoration:none;color:inherit' }, h('span', { class: 'op-grow', text: l[1] }), icon('back', 18)));
 		}))));

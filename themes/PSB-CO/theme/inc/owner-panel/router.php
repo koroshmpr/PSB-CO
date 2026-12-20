@@ -302,6 +302,7 @@ function psb_panel_boot() {
 			'cache'    => psb_panel_cache_available() && psb_panel_can_clear_cache(),
 			'stats'    => function_exists( 'psb_stats_report' ) && current_user_can( psb_stats_cap() ),
 			'channels' => function_exists( 'psb_bc_api_get' ) && current_user_can( 'publish_posts' ),
+			'guard'    => function_exists( 'psb_eg_panel_state' ) && current_user_can( 'manage_options' ),
 		),
 		'links'    => array_filter(
 			array(

@@ -25,7 +25,9 @@ Nothing has to be deleted to stop the system.
 | `bot.php` | Bale and Telegram: an own bot per channel (option `psb_eg_bots`, recommended) or the RFQ bot when empty (the Telegram relay always comes from `psb_rfq_channels`): approve/reject buttons, commands, chat linking, webhook or getUpdates polling. |
 | `rest.php` | The app's endpoints and the bot webhook. |
 | `report.php` | Daily report (hourly cron; sent once a day at or after `report_hour`). |
+| `actions.php` | `psb_eg_do()`: the management actions shared by the dashboard and the mobile panel. |
 | `admin.php` | Dashboard page (admin-ui kit). |
+| `panel.php` | Mobile panel `/panel/estimator/` (admins only): `GET`/`POST psb-panel/v1/guard`. It offers the same actions except settings, bot tokens and keys. The screen is `guardScreen()` in `theme/pwa/src/panel.js`. |
 
 **Options:**
 - `psb_eg_settings`, `psb_eg_users`, `psb_eg_devices`, `psb_eg_activity` (90 days), `psb_eg_log` (500 entries);

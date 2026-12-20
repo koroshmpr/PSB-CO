@@ -32,6 +32,8 @@ require PSB_EG_DIR . '/license.php';
 require PSB_EG_DIR . '/bot.php';
 require PSB_EG_DIR . '/rest.php';
 require PSB_EG_DIR . '/report.php';
+require PSB_EG_DIR . '/actions.php';
+require PSB_EG_DIR . '/panel.php';
 
 if ( is_admin() ) {
 	require PSB_EG_DIR . '/admin.php';
