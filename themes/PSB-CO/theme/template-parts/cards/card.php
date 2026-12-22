@@ -107,7 +107,7 @@ if ( 'side' === $psb_layout ) {
 					<dl class="spec-list mt-1">
 						<?php foreach ( $args['specs'] as $psb_label => $psb_value ) : ?>
 							<?php if ( '' !== trim( (string) $psb_value ) ) : ?>
-								<div><dt><?php echo esc_html( $psb_label ); ?></dt><dd><?php echo esc_html( $psb_value ); ?></dd></div>
+								<div><dt><?php echo esc_html( $psb_label ); ?></dt><dd><?php echo psb_lat( $psb_value ); // phpcs:ignore -- escaped in helper ?></dd></div>
 							<?php endif; ?>
 						<?php endforeach; ?>
 					</dl>

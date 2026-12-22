@@ -134,7 +134,8 @@ function psb_rfq_ip() {
 }
 
 /**
- * Fixed-window counter per IP (transient). Returns true while under $limit.
+ * Fixed-window counter per IP (transient array( t => window start, n => hits )). Returns true while under $limit.
+ * The window runs from the first hit: later hits never prolong it, so steady traffic starts a new window on time.
  *
  * @param string $bucket Counter name.
  * @param int    $limit  Max hits per window.
@@ -142,13 +143,21 @@ function psb_rfq_ip() {
  * @param bool   $hit    Increment.
  */
 function psb_rfq_rate( $bucket, $limit, $window = 600, $hit = true ) {
-	$key  = 'psb_rfq_rl_' . $bucket . '_' . substr( psb_rfq_hmac( psb_rfq_ip() ), 0, 20 );
-	$hits = (int) get_transient( $key );
-	if ( $limit > 0 && $hits >= $limit ) {
+	$key = 'psb_rfq_rl_' . $bucket . '_' . substr( psb_rfq_hmac( psb_rfq_ip() ), 0, 20 );
+	$now = time();
+	$rec = get_transient( $key );
+	if ( ! is_array( $rec ) ) {
+		$rec = array( 't' => $now, 'n' => (int) $rec ); // none yet, or a plain number stored by an older version.
+	}
+	if ( $rec['t'] > $now || $now - $rec['t'] >= $window ) {
+		$rec = array( 't' => $now, 'n' => 0 );
+	}
+	if ( $limit > 0 && $rec['n'] >= $limit ) {
 		return false;
 	}
 	if ( $hit ) {
-		set_transient( $key, $hits + 1, $window );
+		++$rec['n'];
+		set_transient( $key, $rec, max( 1, $rec['t'] + $window - $now ) );
 	}
 	return true;
 }

@@ -34,6 +34,7 @@ export default function psbSearch(cfg = {}) {
 		icons: {},
 		timer: null,
 		ctrl: null,
+		seq: 0, // number of the newest fetch; older ones may not touch the state
 		cache: new Map(),
 
 		init() {
@@ -110,11 +111,13 @@ export default function psbSearch(cfg = {}) {
 
 		async fetch(q, type = 'all') {
 			const key = type + '|' + q.toLowerCase();
+			const seq = ++this.seq;
+			if (this.ctrl) this.ctrl.abort();
 			if (this.cache.has(key)) {
+				this.loading = false;
 				this.apply(this.cache.get(key), type);
 				return;
 			}
-			if (this.ctrl) this.ctrl.abort();
 			this.ctrl = new AbortController();
 			this.loading = true;
 			try {
@@ -124,15 +127,17 @@ export default function psbSearch(cfg = {}) {
 				const data = await res.json();
 				if (this.cache.size > 40) this.cache.clear();
 				this.cache.set(key, data);
-				if (this.query.trim() === q) this.apply(data, type);
+				if (seq === this.seq && this.query.trim() === q) this.apply(data, type);
 			} catch (e) {
-				if (e.name !== 'AbortError') {
+				if (e.name !== 'AbortError' && seq === this.seq) {
 					this.groups = [];
 					this.flat = [];
+					this.total = 0;
+					this.status = '';
 					this.searched = true;
 				}
 			} finally {
-				this.loading = false;
+				if (seq === this.seq) this.loading = false;
 			}
 		},
 

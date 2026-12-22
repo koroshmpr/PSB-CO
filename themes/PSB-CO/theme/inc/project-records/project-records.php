@@ -22,7 +22,7 @@ if ( defined( 'PSB_PR_VERSION' ) ) {
 	return;
 }
 
-define( 'PSB_PR_VERSION', '1.0.1' );
+define( 'PSB_PR_VERSION', '1.0.2' );
 define( 'PSB_PR_DIR', __DIR__ );
 define( 'PSB_PR_CPT', 'project_record' );
 define( 'PSB_PR_TAX', 'project_sector' );

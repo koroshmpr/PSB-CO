@@ -172,16 +172,10 @@ add_action(
 	}
 );
 
-/** Next tracking code, e.g. JOB-1405-0007 (sequence per Jalali year, atomic UPDATE). */
+/** Next tracking code, e.g. JOB-1405-0007 (sequence per Jalali year). */
 function psb_jobs_next_code() {
-	global $wpdb;
-	$year   = psb_rfq_jyear();
-	$option = 'psb_job_seq_' . $year;
-	add_option( $option, '0', '', 'no' );
-	$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = option_value + 1 WHERE option_name = %s", $option ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	$seq = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $option ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	wp_cache_delete( $option, 'options' );
-	return 'JOB-' . $year . '-' . str_pad( (string) max( 1, $seq ), 4, '0', STR_PAD_LEFT );
+	$year = psb_rfq_jyear();
+	return 'JOB-' . $year . '-' . str_pad( (string) psb_rfq_next_seq( 'psb_job_seq_' . $year ), 4, '0', STR_PAD_LEFT );
 }
 
 /* -------------------------------------------------------------------------

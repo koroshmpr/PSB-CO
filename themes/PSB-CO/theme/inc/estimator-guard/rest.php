@@ -75,10 +75,19 @@ function psb_eg_req_device( WP_REST_Request $req ) {
 	}
 	$d = psb_eg_device( $id );
 	if ( $d && ! hash_equals( (string) $d['secret'], psb_eg_secret_hash( $secret ) ) ) {
-		psb_eg_log( 'forged', 'درخواست با شناسهٔ دستگاه «' . $d['name'] . '» ولی رمز نادرست (IP ' . psb_rfq_ip() . ')' );
+		psb_rfq_rate( 'eg_forged', 20, 600 ) && psb_eg_log( 'forged', 'اتصال با نام دستگاه «' . $d['name'] . '» رد شد: رمز ثبت‌شدهٔ دستگاه را نداشت (IP ' . psb_rfq_ip() . ')' );
 		return array( null, new WP_Error( 'psb_eg_secret', 'این دستگاه با رمز دیگری ثبت شده است.', array( 'status' => 403 ) ), $id, $secret );
 	}
 	return array( $d, null, $id, $secret );
+}
+
+/**
+ * Limits of hello and beat: per device (a waiting app asks every 30 seconds, an open one sends a beat every few minutes)
+ * and a loose one per IP, because the computers of an office share one IP. Returns a WP_Error or null.
+ */
+function psb_eg_too_many( $what, $id = '' ) {
+	$ok = '' === $id ? psb_rfq_rate( 'eg_' . $what, 1200, 600 ) : psb_rfq_rate( 'eg_' . $what . '_' . substr( $id, 0, 24 ), 60, 600 );
+	return $ok ? null : new WP_Error( 'psb_eg_rate', 'درخواست زیاد است؛ کمی بعد دوباره تلاش کنید.', array( 'status' => 429 ) );
 }
 
 /** Fields every call refreshes. */
@@ -97,22 +106,20 @@ function psb_eg_rest_hello( WP_REST_Request $req ) {
 	if ( 'off' === psb_eg_mode() ) {
 		return array( 'mode' => 'off' );
 	}
-	if ( ! psb_rfq_rate( 'eg_hello', 60, 600 ) ) {
-		return new WP_Error( 'psb_eg_rate', 'درخواست زیاد است؛ کمی بعد دوباره تلاش کنید.', array( 'status' => 429 ) );
+	$busy = psb_eg_too_many( 'hello' );
+	if ( $busy ) {
+		return $busy;
 	}
 	list( $d, $err, $id, $secret ) = psb_eg_req_device( $req );
+	$err = $err ? $err : psb_eg_too_many( 'hello', $id );
 	if ( $err ) {
 		return $err;
 	}
 	$fields = psb_eg_touch_fields( $req );
 	if ( ! $d ) {
-		if ( count( psb_eg_devices() ) >= 200 ) {
-			return new WP_Error( 'psb_eg_full', 'فهرست دستگاه‌ها پر است؛ با مدیر تماس بگیرید.', array( 'status' => 429 ) );
-		}
 		$claimed = psb_eg_clean( $req->get_param( 'user' ), 60 );
 		$name    = psb_eg_clean( $req->get_param( 'name' ), 40 );
-		$all     = psb_eg_devices();
-		$all[ $id ] = array_merge(
+		$new     = array_merge(
 			array(
 				'id'          => $id,
 				'user'        => '',
@@ -133,15 +140,36 @@ function psb_eg_rest_hello( WP_REST_Request $req ) {
 			),
 			$fields
 		);
-		psb_eg_save_devices( $all );
+		$added = false;
+		$all   = psb_eg_change(
+			'psb_eg_devices',
+			static function ( $all ) use ( $id, $new, &$added ) {
+				if ( ! isset( $all[ $id ] ) && count( $all ) < 200 ) {
+					$all[ $id ] = $new;
+					$added      = true;
+				}
+				return $all;
+			}
+		);
+		if ( ! isset( $all[ $id ] ) ) {
+			return new WP_Error( 'psb_eg_full', 'فهرست دستگاه‌ها پر است؛ با مدیر تماس بگیرید.', array( 'status' => 429 ) );
+		}
+		if ( ! $added ) { // the same device said hello twice at the same moment: the other call registered it.
+			if ( ! hash_equals( (string) $all[ $id ]['secret'], psb_eg_secret_hash( $secret ) ) ) {
+				return new WP_Error( 'psb_eg_secret', 'این دستگاه با رمز دیگری ثبت شده است.', array( 'status' => 403 ) );
+			}
+			return psb_eg_answer( $all[ $id ], psb_eg_status_message( $all[ $id ] ) );
+		}
 		$d = $all[ $id ];
 		psb_eg_log( 'new', 'دستگاه تازه «' . $d['name'] . '» از ' . $d['claimed'] . ' (' . ( $d['platform'] ?: '—' ) . ')' );
 		psb_eg_alert_new_device( $d );
+		$d = psb_eg_device( $id ) ?? $d; // an admin may have answered while the messages were being sent
 	} else {
-		$d = psb_eg_update_device( $id, $fields + array( 'last_seen' => time() ) );
+		$d = psb_eg_update_device( $id, $fields + array( 'last_seen' => time() ) ) ?? $d;
 		if ( 'pending' === $d['status'] ) {
 			psb_eg_poll(); // an admin may have answered in the bot a moment ago
-			$d = psb_eg_device( $id );
+			psb_eg_refresh( 'psb_eg_devices' );
+			$d = psb_eg_device( $id ) ?? $d;
 			if ( 'pending' === $d['status'] && empty( $d['msgs'] ) && time() - (int) $d['alerted'] > HOUR_IN_SECONDS ) {
 				psb_eg_alert_new_device( $d ); // nobody got it (no admin linked then) — try again, at most hourly
 			}
@@ -166,10 +194,12 @@ function psb_eg_rest_beat( WP_REST_Request $req ) {
 	if ( 'off' === psb_eg_mode() ) {
 		return array( 'mode' => 'off' );
 	}
-	if ( ! psb_rfq_rate( 'eg_beat', 120, 600 ) ) {
-		return new WP_Error( 'psb_eg_rate', 'درخواست زیاد است.', array( 'status' => 429 ) );
+	$busy = psb_eg_too_many( 'beat' );
+	if ( $busy ) {
+		return $busy;
 	}
-	list( $d, $err ) = psb_eg_req_device( $req );
+	list( $d, $err, $id ) = psb_eg_req_device( $req );
+	$err = $err ? $err : psb_eg_too_many( 'beat', $id );
 	if ( $err ) {
 		return $err;
 	}
@@ -181,10 +211,11 @@ function psb_eg_rest_beat( WP_REST_Request $req ) {
 	if ( 'active' === $d['status'] ) {
 		psb_eg_record( $d['id'], (int) $d['last_seen'], $project, $counts );
 	}
-	$d = psb_eg_update_device( $d['id'], psb_eg_touch_fields( $req ) + array( 'last_seen' => time(), 'project' => $project ) );
+	$d = psb_eg_update_device( $d['id'], psb_eg_touch_fields( $req ) + array( 'last_seen' => time(), 'project' => $project ) ) ?? $d;
 	if ( 'pending' === $d['status'] ) {
 		psb_eg_poll();
-		$d = psb_eg_device( $d['id'] );
+		psb_eg_refresh( 'psb_eg_devices' );
+		$d = psb_eg_device( $id ) ?? $d;
 	}
 	return psb_eg_answer( $d, psb_eg_status_message( $d ) );
 }
@@ -212,11 +243,11 @@ function psb_eg_rest_redeem( WP_REST_Request $req ) {
 	if ( 'active' === $d['status'] && $d['user'] && $d['user'] !== $uid ) {
 		return new WP_Error( 'psb_eg_other', 'این دستگاه برای کاربر دیگری تأیید شده است.', array( 'status' => 409 ) );
 	}
-	delete_transient( 'psb_eg_code_' . $code );
 	$r = psb_eg_approve( $d['id'], $uid, 'کد ورود' );
-	if ( ! $r[0] ) {
+	if ( ! $r[0] ) { // e.g. the user has the most devices allowed: the code stays valid for its 10 minutes.
 		return new WP_Error( 'psb_eg_max', $r[1], array( 'status' => 409 ) );
 	}
+	delete_transient( 'psb_eg_code_' . $code );
 	$d = psb_eg_device( $d['id'] );
 	if ( ! empty( $d['msgs'] ) ) {
 		psb_eg_close_request( $d, '✅ با کد ورود برای ' . psb_eg_user_name( $uid ) . ' تأیید شد' );
@@ -233,7 +264,7 @@ function psb_eg_rest_hook( WP_REST_Request $req ) {
 	}
 	set_transient( 'psb_eg_hooked_' . $ch, 1, 10 * MINUTE_IN_SECONDS );
 	$u = json_decode( (string) $req->get_body(), true );
-	if ( is_array( $u ) && 'off' !== psb_eg_mode() ) {
+	if ( is_array( $u ) && ( 'off' !== psb_eg_mode() || psb_eg_off_allows( $ch, $u ) ) ) {
 		$seen = get_transient( 'psb_eg_upd_' . $ch ) ?: array();
 		$uid  = (int) ( $u['update_id'] ?? 0 );
 		if ( ! in_array( $uid, $seen, true ) ) {

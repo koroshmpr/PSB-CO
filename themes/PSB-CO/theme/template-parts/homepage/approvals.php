@@ -21,7 +21,7 @@ $psb_rank = function ( $p ) {
 	}
 	return 9;
 };
-$psb_total_a = count( $psb_approvals );
+$psb_total_a = psb_nav_count( 'confirmation' ); // the query above is capped.
 usort(
 	$psb_approvals,
 	function ( $a, $b ) use ( $psb_rank ) {
@@ -78,7 +78,7 @@ $psb_file_url = function ( $id, $keys ) {
 							$psb_id   = $psb_p->ID;
 							$psb_meta = array_filter(
 								array(
-									(string) psb_field( 'letter_number', '', $psb_id ) ? 'نامه ' . psb_fa_num( psb_field( 'letter_number', '', $psb_id ) ) : '',
+									(string) psb_field( 'letter_number', '', $psb_id ) ? 'نامه ' . psb_code_num( psb_field( 'letter_number', '', $psb_id ) ) : '',
 									psb_fa_num( (string) psb_field( 'letter_date', '', $psb_id ) ),
 									(string) psb_field( 'approval_scope', '', $psb_id ),
 								)
@@ -135,7 +135,7 @@ $psb_file_url = function ( $id, $keys ) {
 									<a class="register-name card-link hover:text-primary-700" href="<?php echo esc_url( get_permalink( $psb_p ) ); ?>"><?php echo psb_lat( get_the_title( $psb_p ) ); // phpcs:ignore ?></a>
 									<span class="register-meta">
 										<?php if ( $psb_num ) : ?>
-											<span><?php echo esc_html( 'گزارش ' . psb_fa_num( $psb_num ) ); ?></span>
+											<span><?php echo psb_lat( 'گزارش ' . psb_code_num( $psb_num ) ); // phpcs:ignore -- escaped in helper ?></span>
 										<?php endif; ?>
 										<?php foreach ( array_slice( $psb_std, 0, 2 ) as $psb_s ) : ?>
 											<span class="badge badge-standard"><?php echo esc_html( $psb_s ); ?></span>

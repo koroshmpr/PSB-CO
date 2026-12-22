@@ -296,7 +296,6 @@ require get_template_directory() . '/inc/nav.php';
 require get_template_directory() . '/inc/post-type-functions/persian-date.php';
 require get_template_directory() . '/inc/post-type-functions/reading-time.php';
 require get_template_directory() . '/inc/post-type-functions/post-view.php';
-require get_template_directory() . '/inc/post-type-functions/post-rating.php';
 require get_template_directory() . '/inc/post-type-functions/toc.php';
 require get_template_directory() . '/inc/post-type-functions/comments-field.php';
 require get_template_directory() . '/inc/post-type-functions/inline-ads.php';

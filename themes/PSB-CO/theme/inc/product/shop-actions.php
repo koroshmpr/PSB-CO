@@ -1,6 +1,6 @@
 <?php
 add_action( 'wp_enqueue_scripts', function() {
-    if ( is_product() ) {
+    if ( function_exists( 'is_product' ) && is_product() ) {
         wp_enqueue_script( 'wc-add-to-cart-variation' );
     }
 });

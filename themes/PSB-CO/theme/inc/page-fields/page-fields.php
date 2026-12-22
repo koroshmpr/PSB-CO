@@ -177,13 +177,14 @@ function psb_pf_is_theme_photo( $att_id, $prefix ) {
 function psb_pf_preload( $desktop, $mobile, $sizes, $mobile_media = '(max-width: 47.99rem)' ) {
 	$desktop_media = $mobile ? 'not all and ' . $mobile_media : '';
 	foreach ( array( array( $desktop, $desktop_media, $sizes ), array( $mobile, $mobile_media, '100vw' ) ) as $p ) {
-		if ( ! $p[0] ) {
+		$srcset = $p[0] ? (string) wp_get_attachment_image_srcset( $p[0], 'full' ) : '';
+		if ( '' === $srcset ) { // no image, or a single size: nothing to choose from.
 			continue;
 		}
 		printf(
 			'<link rel="preload" as="image"%s imagesrcset="%s" imagesizes="%s" fetchpriority="high">' . "\n",
 			$p[1] ? ' media="' . esc_attr( $p[1] ) . '"' : '',
-			esc_attr( (string) wp_get_attachment_image_srcset( $p[0], 'full' ) ),
+			esc_attr( $srcset ),
 			esc_attr( $p[2] )
 		);
 	}

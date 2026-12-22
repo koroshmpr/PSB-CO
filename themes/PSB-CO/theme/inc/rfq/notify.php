@@ -341,6 +341,7 @@ function psb_rfq_bot_document( $ch, $cfg, $chat, $path, $filename, $caption ) {
 		$url,
 		array(
 			'method'  => 'POST',
+			'timeout' => 30, // up to files_max_mb on a slow line; allowed by inc/stability.php for uploads only.
 			'headers' => array_merge( array( 'Content-Type' => 'multipart/form-data; boundary=' . $boundary ), psb_rfq_relay_headers( $cfg ) ),
 			'body'    => $body,
 		),
@@ -390,7 +391,7 @@ function psb_rfq_send_bot( $ch, $cfg, $lines, $buttons, $files = array(), $code 
 	foreach ( $chats as $chat ) {
 		$params = array_merge( array( 'chat_id' => $chat ), $base );
 		$r      = psb_rfq_bot_call( $ch, $cfg, 'sendMessage', $params );
-		if ( ! $r[0] && isset( $params['reply_markup'] ) && preg_match( '/button|url|markup|keyboard/i', $r[1] ) ) {
+		if ( ! $r[0] && ! empty( $r[3] ) && isset( $params['reply_markup'] ) && preg_match( '/button|url|markup|keyboard/i', $r[1] ) ) {
 			unset( $params['reply_markup'] );
 			$r = psb_rfq_bot_call( $ch, $cfg, 'sendMessage', $params );
 			if ( $r[0] ) {

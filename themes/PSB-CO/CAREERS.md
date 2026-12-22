@@ -47,7 +47,7 @@ The page HTML has no nonce, so it is cache-safe. The JS fetches the RFQ session 
 - the math challenge, if it is on in RFQ settings
 - honeypot `website`
 - rate limit: 4 per hour per IP
-- full server-side validation that mirrors the JS
+- full server-side validation that mirrors the JS; a portfolio link is checked by its form only (no DNS lookup)
 
 ## Notifications
 

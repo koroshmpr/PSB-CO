@@ -55,6 +55,11 @@ function psb_fa_num( $value ) {
 	return strtr( (string) $value, array( '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴', '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹' ) );
 }
 
+/** Letter / report number for display: Persian digits, except when it is a Latin code (L4-70299); print with psb_lat(). */
+function psb_code_num( $value ) {
+	return preg_match( '/[A-Za-z]/', (string) $value ) ? (string) $value : psb_fa_num( $value );
+}
+
 /** Current Jalali year (approximation good enough for "years of experience"). */
 function psb_jalali_year() {
 	// Gregorian date in the site timezone (wp_date() may already be Jalali via date plugins).
@@ -116,7 +121,7 @@ function psb_phones( $footer_only = false ) {
 		$out[] = array(
 			'title'  => trim( (string) ( $row['title'] ?? '' ) ),
 			'number' => $num,
-			'href'   => 'tel:' . preg_replace( '/[^0-9+]/', '', $num ),
+			'href'   => 'tel:' . psb_phone_digits( $num ),
 		);
 	}
 	return $out;
@@ -128,9 +133,20 @@ function psb_primary_phone() {
 	return $phones[0] ?? null;
 }
 
+/** Dialable phone: ASCII digits and «+» only; Persian / Arabic digits are converted, not dropped. */
+function psb_phone_digits( $number ) {
+	$map = array();
+	foreach ( array( '۰۱۲۳۴۵۶۷۸۹', '٠١٢٣٤٥٦٧٨٩' ) as $set ) {
+		foreach ( mb_str_split( $set, 1, 'UTF-8' ) as $i => $d ) {
+			$map[ $d ] = (string) $i;
+		}
+	}
+	return (string) preg_replace( '/[^0-9+]/', '', strtr( (string) $number, $map ) );
+}
+
 /** Human readable phone: 021-66707011 style. */
 function psb_format_phone( $number ) {
-	$n = preg_replace( '/[^0-9+]/', '', (string) $number );
+	$n = psb_phone_digits( $number );
 	if ( preg_match( '/^(09\d{2})(\d{3})(\d{4})$/', $n, $m ) ) { // mobile first: 0912 495 0082
 		return $m[1] . ' ' . $m[2] . ' ' . $m[3];
 	}
@@ -500,7 +516,8 @@ function psb_home_hero_image() {
 function psb_lat( $text ) {
 	$html = esc_html( html_entity_decode( wp_strip_all_tags( (string) $text ), ENT_QUOTES, 'UTF-8' ) );
 	$html = (string) preg_replace(
-		'/(?<![\p{L}\p{N}])([A-Za-z][A-Za-z.\-]*\s?[0-9](?:[0-9~\-\/.]*[0-9])?(?:[A-Za-z][A-Za-z0-9]*)?(?:\s?(?:kV|kA|A|V|Hz))?|[0-9](?:[0-9~\-.]*[0-9])?\s?(?:kV|kA|Hz))(?![\p{L}\p{N}])/u',
+		// 1: letters first (IP54, IEC 61439-2, ISO 9001:2015, IEC 60529:2013/COR1:2019, DSD-85217-TR); 2: digits + unit (400/230V, 0–200V, 20 kV).
+		'/(?<![\p{L}\p{N}])([A-Za-z][A-Za-z.\-]*\s?[0-9](?:[0-9~\-\/.:]*[0-9])?(?:[A-Za-z][A-Za-z0-9]*)?(?:[\/+](?:COR|AMD|AC|A)[0-9]+(?::[0-9]{4})?)*(?:-[A-Z]{1,3}(?![\p{L}\p{N}]))?(?:\s?(?:[kK]V|[kK]A|A|V|Hz))?|[0-9](?:[0-9~\-–.\/×]*[0-9])?\s?(?:[kK]V|[kK]A|Hz|V|A))(?![\p{L}\p{N}])/u',
 		'<span class="lat">$1</span>',
 		$html
 	);

@@ -22,7 +22,6 @@ $psb_cfg = array(
 	x-show="searchOpen"
 	x-cloak
 	x-data="psbSearch(<?php echo esc_attr( wp_json_encode( $psb_cfg ) ); ?>)"
-	x-init="init()"
 	@keydown.window="hotkey($event)"
 	x-transition:enter="transition duration-150 ease-out" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
 	x-transition:leave="transition duration-100 ease-in" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"

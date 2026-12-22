@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const PSB_EG_PANEL_OPS = array( 'mode', 'approve', 'reject', 'revoke', 'rename', 'assign', 'delete', 'add_user', 'role', 'del_user', 'link', 'unlink', 'code', 'poll', 'report_now' );
+const PSB_EG_PANEL_OPS = array( 'mode', 'approve', 'reject', 'revoke', 'pending', 'rename', 'assign', 'delete', 'add_user', 'role', 'del_user', 'link', 'unlink', 'code', 'poll', 'report_now' );
 
 function psb_eg_panel_can() {
 	return ( function_exists( 'psb_panel_can' ) ? psb_panel_can() : true ) && current_user_can( 'manage_options' );
@@ -43,7 +43,7 @@ function psb_eg_dev_json( $d ) {
 		'name'     => $d['name'],
 		'claimed'  => $d['claimed'],
 		'user'     => $d['user'],
-		'userName' => $d['user'] ? psb_eg_user_name( $d['user'] ) : '',
+		'userName' => $d['user'] ? psb_eg_user_name( $d['user'] ) : ( 'rejected' === $d['status'] ? $d['claimed'] : '' ),
 		'status'   => $d['status'],
 		'label'    => psb_eg_status_label( $d['status'] ),
 		'online'   => 'active' === $d['status'] && psb_eg_online( $d ),
@@ -58,7 +58,7 @@ function psb_eg_dev_json( $d ) {
 
 function psb_eg_panel_state() {
 	$devs = psb_eg_devices();
-	uasort( $devs, static function ( $a, $b ) { return (int) $b['last_seen'] - (int) $a['last_seen']; } );
+	uasort( $devs, static function ( $a, $b ) { return array( 'rejected' === $a['status'], (int) $b['last_seen'] ) <=> array( 'rejected' === $b['status'], (int) $a['last_seen'] ); } );
 	$today = psb_eg_activity();
 	$users = array();
 	foreach ( psb_eg_users() as $u ) {
@@ -108,7 +108,7 @@ function psb_eg_panel_state() {
 		'minutes'   => psb_eg_minutes( array_sum( array_column( $today, 'min' ) ) ),
 		'maxDev'    => (int) psb_eg_settings()['max_devices'],
 		'pending'   => array_values( array_filter( $list, static function ( $d ) { return 'pending' === $d['status']; } ) ),
-		'devices'   => array_values( array_filter( $list, static function ( $d ) { return ! in_array( $d['status'], array( 'pending', 'rejected' ), true ); } ) ),
+		'devices'   => array_values( array_filter( $list, static function ( $d ) { return 'pending' !== $d['status']; } ) ), // rejected ones last: «وصل دوباره» undoes a wrong «رد»
 		'users'     => $users,
 		'bots'      => $bots,
 		'report'    => psb_eg_report_text( psb_eg_today() ),

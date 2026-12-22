@@ -45,9 +45,13 @@ function psb_eg_save_own_bot( $ch, $token, $base ) {
 		update_option( 'psb_eg_bots', $bots, false );
 	}
 	if ( $old !== $token ) {
-		$off = psb_eg_get( 'psb_eg_offsets' );
-		unset( $off[ $ch ] );
-		psb_eg_put( 'psb_eg_offsets', $off );
+		psb_eg_change(
+			'psb_eg_offsets',
+			static function ( $off ) use ( $ch ) {
+				unset( $off[ $ch ] );
+				return $off;
+			}
+		);
 		delete_transient( 'psb_eg_botname_' . $ch );
 		delete_transient( 'psb_eg_hooked_' . $ch );
 		psb_eg_log( 'bot', 'بات ' . PSB_EG_CHANNELS[ $ch ] . ': ' . ( '' !== $token ? 'بات جداگانهٔ امنیت' : 'بات استعلام‌ها' ) );
@@ -76,7 +80,19 @@ function psb_eg_bot( $ch, $method, $params ) {
 	if ( ! $cfg ) {
 		return array( false, 'بات ' . ( PSB_EG_CHANNELS[ $ch ] ?? $ch ) . ' تنظیم نشده است.', null, 0 );
 	}
+	if ( isset( $params['text'] ) && in_array( $method, array( 'sendMessage', 'editMessageText' ), true ) ) {
+		$params['text'] = psb_eg_rtl( $params['text'] );
+	}
 	return psb_rfq_bot_call( $ch, $cfg, $method, $params );
+}
+
+/**
+ * Right-to-left text for the messengers. They take a line's direction from its first letter, so a line that starts with
+ * a Latin name went to the left. An invisible mark (U+200F) opens each line and follows a Latin word before a separator.
+ */
+function psb_eg_rtl( $text ) {
+	$text = preg_replace( '/(?<=[A-Za-z0-9])(?=\s*[—·،؛:(»])/u', "\u{200F}", (string) $text );
+	return preg_replace( '/^(?=.)/mu', "\u{200F}", $text );
 }
 
 /** Reply keyboard under the chat: the commands of an admin, or of a user. */
@@ -93,7 +109,7 @@ function psb_eg_menu( $admin ) {
 function psb_eg_send( $ch, $chat, $text, $kb = null ) {
 	$p = array(
 		'chat_id'                  => $chat,
-		'text'                     => mb_substr( $text, 0, 4000 ),
+		'text'                     => mb_substr( $text, 0, 3600 ),
 		'disable_web_page_preview' => true,
 	);
 	if ( $kb ) {
@@ -186,14 +202,18 @@ function psb_eg_alert_new_device( $d ) {
 	$text = "🔐 درخواست دسترسی به برنامهٔ برآورد\n\n" . implode( "\n", psb_eg_device_lines( $d ) )
 		. ( 'enforce' === psb_eg_mode() ? "\n\nتا تأیید نشود، برنامه روی این دستگاه باز نمی‌شود." : "\n\n(سیستم در حالت «فقط دیدن» است؛ برنامه قفل نمی‌شود.)" );
 	$msgs = psb_eg_notify_admins( $text, psb_eg_approve_buttons( $d ) );
-	psb_eg_update_device( $d['id'], array( 'msgs' => $msgs, 'alerted' => time() ) );
+	$now = psb_eg_update_device( $d['id'], array( 'msgs' => $msgs, 'alerted' => time() ) );
+	if ( $now && $msgs && 'pending' !== $now['status'] ) { // answered while the other admins were still being told
+		psb_eg_close_request( $now, 'تصمیم گرفته شد: ' . psb_eg_status_label( $now['status'] ) );
+	}
 	return (bool) $msgs;
 }
 
 /** After a decision: the request message of every admin shows who decided, without buttons. */
 function psb_eg_close_request( $d, $line ) {
 	$text = "🔐 درخواست دسترسی به برنامهٔ برآورد\n\n" . implode( "\n", psb_eg_device_lines( $d ) ) . "\n\n" . $line;
-	foreach ( (array) ( $d['msgs'] ?? array() ) as $m ) {
+	$done = (array) ( $d['msgs'] ?? array() );
+	foreach ( $done as $m ) {
 		psb_eg_bot(
 			$m[0],
 			'editMessageText',
@@ -205,7 +225,23 @@ function psb_eg_close_request( $d, $line ) {
 			)
 		);
 	}
-	psb_eg_update_device( $d['id'], array( 'msgs' => array() ) );
+	$id = $d['id'];
+	psb_eg_change(
+		'psb_eg_devices',
+		static function ( $all ) use ( $id, $done ) {
+			if ( isset( $all[ $id ] ) ) {
+				$all[ $id ]['msgs'] = array_values(
+					array_filter(
+						(array) ( $all[ $id ]['msgs'] ?? array() ),
+						static function ( $m ) use ( $done ) {
+							return ! in_array( $m, $done, false ); // phpcs:ignore WordPress.PHP.StrictInArray
+						}
+					)
+				);
+			}
+			return $all;
+		}
+	);
 }
 
 /* ---- texts of the commands -------------------------------------------------------------------------------- */
@@ -213,14 +249,21 @@ function psb_eg_close_request( $d, $line ) {
 /** The devices list (all, or one user's) and its buttons. */
 function psb_eg_devices_text( $uid = null ) {
 	$by = array();
+	$no = array();
 	foreach ( psb_eg_devices() as $d ) {
 		if ( null !== $uid && $d['user'] !== $uid ) {
 			continue;
 		}
-		if ( in_array( $d['status'], array( 'rejected' ), true ) ) {
+		if ( 'rejected' === $d['status'] ) {
+			if ( null === $uid ) {
+				$no[] = $d; // admins see them last, to undo a wrong «رد»
+			}
 			continue;
 		}
 		$by[ $d['user'] ? psb_eg_user_name( $d['user'] ) : 'در انتظار تأیید' ][] = $d;
+	}
+	if ( $no ) {
+		$by['درخواست‌های ردشده'] = array_slice( $no, 0, 10 );
 	}
 	if ( ! $by ) {
 		return array( 'هنوز دستگاهی ثبت نشده است.', null );
@@ -232,7 +275,8 @@ function psb_eg_devices_text( $uid = null ) {
 		$lines[] = '👤 ' . $who;
 		foreach ( $list as $d ) {
 			$state   = 'active' === $d['status'] ? ( psb_eg_online( $d ) ? '🟢' : '⚪' ) : ( 'pending' === $d['status'] ? '⏳' : '⛔' );
-			$lines[] = $state . ' ' . $d['name'] . ' — ' . ( psb_eg_online( $d ) ? 'آنلاین' : 'آخرین بار ' . psb_eg_ago( $d['last_seen'] ) )
+			$lines[] = $state . ' ' . $d['name'];
+			$lines[] = '   ' . ( psb_eg_online( $d ) ? 'آنلاین' : 'آخرین بار ' . psb_eg_ago( $d['last_seen'] ) )
 				. ( $d['version'] ? ' · نسخهٔ ' . $d['version'] : '' ) . ( psb_eg_online( $d ) && $d['project'] ? ' · پروژه: ' . $d['project'] : '' )
 				. ( 'active' !== $d['status'] ? ' · ' . psb_eg_status_label( $d['status'] ) : '' );
 			if ( null === $uid ) {
@@ -244,6 +288,8 @@ function psb_eg_devices_text( $uid = null ) {
 					$row[] = array( '✅ وصل دوباره', 'eg|y|' . $short );
 				} elseif ( 'pending' === $d['status'] ) {
 					$row[] = array( '✅ / ❌', 'eg|p|' . $short );
+				} elseif ( 'rejected' === $d['status'] ) {
+					$row[] = array( '↩ بررسی دوباره', 'eg|q|' . $short );
 				}
 				$rows[] = $row;
 			}
@@ -314,11 +360,32 @@ function psb_eg_seen_chat( $ch, $chat ) {
 	if ( empty( $chat['id'] ) ) {
 		return;
 	}
-	$seen = psb_eg_get( 'psb_eg_seen_chats' );
 	$name = isset( $chat['title'] ) ? $chat['title'] : trim( ( $chat['first_name'] ?? '' ) . ' ' . ( isset( $chat['username'] ) ? '@' . $chat['username'] : '' ) );
-	$seen[ $ch ][ (string) $chat['id'] ] = $chat['id'] . ' — ' . $name . ' (' . ( $chat['type'] ?? '' ) . ')';
-	$seen[ $ch ] = array_slice( $seen[ $ch ], -20, null, true );
-	psb_eg_put( 'psb_eg_seen_chats', $seen );
+	psb_eg_change(
+		'psb_eg_seen_chats',
+		static function ( $seen ) use ( $ch, $chat, $name ) {
+			$seen[ $ch ][ (string) $chat['id'] ] = $chat['id'] . ' — ' . $name . ' (' . ( $chat['type'] ?? '' ) . ')';
+			$seen[ $ch ]                         = array_slice( $seen[ $ch ], -20, null, true );
+			return $seen;
+		}
+	);
+}
+
+/**
+ * With the system switched off, a linked admin can still see the state and switch it on again: «وضعیت» and its
+ * buttons. Everything else is dropped as before, and all of it while the wp-config switch is on.
+ */
+function psb_eg_off_allows( $ch, $u ) {
+	if ( psb_eg_forced_off() ) {
+		return false;
+	}
+	$q    = $u['callback_query'] ?? null;
+	$chat = (string) ( $q ? ( $q['message']['chat']['id'] ?? $q['from']['id'] ?? '' ) : ( $u['message']['chat']['id'] ?? '' ) );
+	$user = psb_eg_user_by_chat( $ch, $chat );
+	if ( ! $user || 'admin' !== $user['role'] ) {
+		return false;
+	}
+	return $q ? (bool) preg_match( '/^eg\|(m\||M\||z)/', (string) ( $q['data'] ?? '' ) ) : in_array( trim( (string) ( $u['message']['text'] ?? '' ) ), array( 'وضعیت', '/status', '/start' ), true );
 }
 
 /** One update from a bot. */
@@ -356,12 +423,16 @@ function psb_eg_on_text( $ch, $chat, $text, $m ) {
 			} else {
 				set_transient( $key, $link, 2 * DAY_IN_SECONDS );
 			}
-			$users                       = psb_eg_users();
-			$users[ $uid ]['chats'][ $ch ] = $chat;
-			psb_eg_save_users( $users );
+			$u = psb_eg_update_user(
+				$uid,
+				static function ( $u ) use ( $ch, $chat ) {
+					$u['chats'][ $ch ] = $chat;
+					return $u;
+				}
+			);
 			psb_eg_log( 'link', psb_eg_user_name( $uid ) . ' به بات ' . PSB_EG_CHANNELS[ $ch ] . ' وصل شد.' );
-			$admin = 'admin' === $users[ $uid ]['role'];
-			psb_eg_send( $ch, $chat, 'سلام ' . $users[ $uid ]['name'] . "، این چت به برنامهٔ برآورد وصل شد.\n" . ( $admin ? 'درخواست دستگاه‌های تازه و گزارش روزانه همین‌جا می‌آید. دکمه‌های پایین را ببینید.' : 'کد ورود و خبر دستگاه‌هایتان همین‌جا می‌آید.' ), psb_eg_menu( $admin ) );
+			$admin = 'admin' === ( $u['role'] ?? '' );
+			psb_eg_send( $ch, $chat, 'سلام ' . ( $u['name'] ?? '' ) . "، این چت به برنامهٔ برآورد وصل شد.\n" . ( $admin ? 'درخواست دستگاه‌های تازه و گزارش روزانه همین‌جا می‌آید. دکمه‌های پایین را ببینید.' : 'کد ورود و خبر دستگاه‌هایتان همین‌جا می‌آید.' ), psb_eg_menu( $admin ) );
 			return;
 		}
 		if ( ! $user ) {
@@ -428,7 +499,7 @@ function psb_eg_on_button( $ch, $chat, $data, $q ) {
 	$p   = explode( '|', $data );
 	$act = $p[1] ?? '';
 	$by  = $user['name'] . ' (' . PSB_EG_CHANNELS[ $ch ] . ')';
-	$d   = isset( $p[2] ) && in_array( $act, array( 'a', 'r', 'x', 'X', 'y', 'n', 'p' ), true ) ? psb_eg_device_by_short( $p[2] ) : null;
+	$d   = isset( $p[2] ) && in_array( $act, array( 'a', 'r', 'x', 'X', 'y', 'n', 'p', 'q' ), true ) ? psb_eg_device_by_short( $p[2] ) : null;
 	$mid = (int) ( $q['message']['message_id'] ?? 0 );
 	switch ( $act ) {
 		case 'a':
@@ -452,7 +523,16 @@ function psb_eg_on_button( $ch, $chat, $data, $q ) {
 				return $d ? 'قبلاً تصمیم گرفته شده: ' . psb_eg_status_label( $d['status'] ) : 'دستگاه پیدا نشد.';
 			}
 			$r = psb_eg_set_status( $d['id'], 'rejected', $by );
-			psb_eg_close_request( $d, '❌ رد شد توسط ' . $user['name'] );
+			if ( $r[0] ) {
+				psb_eg_close_request( $d, '❌ رد شد توسط ' . $user['name'] );
+			}
+			return $r[1];
+		case 'q': // a rejected request back to «در انتظار», with the approve / reject buttons
+			if ( ! $d || 'rejected' !== $d['status'] ) {
+				return $d ? 'وضعیت دستگاه: ' . psb_eg_status_label( $d['status'] ) : 'دستگاه پیدا نشد.';
+			}
+			$r = psb_eg_set_status( $d['id'], 'pending', $by );
+			psb_eg_send( $ch, $chat, "🔐 درخواست دسترسی\n\n" . implode( "\n", psb_eg_device_lines( $d ) ), psb_eg_approve_buttons( $d ) );
 			return $r[1];
 		case 'p':
 			if ( $d && 'pending' === $d['status'] ) {
@@ -554,16 +634,20 @@ function psb_eg_hook_info( $ch ) {
  * approval (it asks every few seconds) gets the answer at once.
  */
 function psb_eg_poll() {
-	if ( 'off' === psb_eg_mode() ) {
+	$off = 'off' === psb_eg_mode();
+	if ( psb_eg_forced_off() ) {
 		return;
 	}
-	$offsets = psb_eg_get( 'psb_eg_offsets' );
 	foreach ( array_keys( PSB_EG_CHANNELS ) as $ch ) {
+		if ( $off && ! array_filter( psb_eg_admins(), static function ( $u ) use ( $ch ) { return ! empty( $u['chats'][ $ch ] ); } ) ) {
+			continue; // switched off and no admin here who could switch it on
+		}
 		if ( ! psb_eg_bot_cfg( $ch ) || get_transient( 'psb_eg_poll_' . $ch ) || get_transient( 'psb_eg_hooked_' . $ch ) ) {
 			continue;
 		}
 		set_transient( 'psb_eg_poll_' . $ch, 1, 4 );
-		$r = psb_eg_bot( $ch, 'getUpdates', array( 'offset' => (int) ( $offsets[ $ch ] ?? 0 ), 'limit' => 50, 'timeout' => 0 ) );
+		$from = (int) ( psb_eg_get( 'psb_eg_offsets' )[ $ch ] ?? 0 );
+		$r    = psb_eg_bot( $ch, 'getUpdates', array( 'offset' => $from, 'limit' => 50, 'timeout' => 0 ) );
 		if ( ! $r[0] ) {
 			if ( false !== stripos( $r[1], 'webhook' ) ) {
 				set_transient( 'psb_eg_hooked_' . $ch, 1, 10 * MINUTE_IN_SECONDS ); // a webhook delivers them
@@ -571,9 +655,29 @@ function psb_eg_poll() {
 			continue;
 		}
 		foreach ( (array) ( $r[2]['result'] ?? array() ) as $u ) {
-			$offsets[ $ch ] = max( (int) ( $offsets[ $ch ] ?? 0 ), (int) $u['update_id'] + 1 );
-			psb_eg_put( 'psb_eg_offsets', $offsets ); // before handling: an error never repeats the same update
-			psb_eg_handle_update( $ch, $u );
+			// Taken before handling: an error never repeats an update, and of two polls at the same time one handles it.
+			$id   = (int) ( $u['update_id'] ?? 0 );
+			$mine = false;
+			psb_eg_change(
+				'psb_eg_offsets',
+				static function ( $all ) use ( $ch, $id, $from, &$mine ) {
+					$cur        = (int) ( $all[ $ch ] ?? 0 );
+					$mine       = $id >= $cur || $id < $from;
+					$all[ $ch ] = max( $cur, $id + 1 );
+					return $all;
+				}
+			);
+			if ( ! $mine || ( $off && ! psb_eg_off_allows( $ch, $u ) ) ) {
+				if ( $mine && $off && isset( $u['message']['chat'] ) ) {
+					psb_eg_seen_chat( $ch, $u['message']['chat'] );
+				}
+				continue;
+			}
+			try {
+				psb_eg_handle_update( $ch, $u );
+			} catch ( Throwable $e ) {
+				psb_eg_log( 'error', 'خطای بات: ' . $e->getMessage() );
+			}
 		}
 	}
 }

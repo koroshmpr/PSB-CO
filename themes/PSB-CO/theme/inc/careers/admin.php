@@ -419,7 +419,7 @@ add_action(
 			$notes   = get_post_meta( $post_id, '_psb_job_app_notes', true );
 			$notes   = is_array( $notes ) ? $notes : array();
 			$notes[] = array( 'u' => wp_get_current_user()->display_name, 't' => time(), 'm' => mb_substr( $note, 0, 2000 ) );
-			update_post_meta( $post_id, '_psb_job_app_notes', $notes );
+			update_post_meta( $post_id, '_psb_job_app_notes', wp_slash( $notes ) );
 		}
 		delete_transient( 'psb_jobs_new_count' );
 	}

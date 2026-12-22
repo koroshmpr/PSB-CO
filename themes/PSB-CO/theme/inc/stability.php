@@ -118,21 +118,24 @@ add_action(
 );
 
 /**
- * Never let a single outbound request hold a worker for long.
+ * Never let a single outbound request hold a worker for long: 8 seconds, except a file upload to a Bale / Telegram bot
+ * (sendPhoto, sendDocument: photo and résumé / drawing files), which may take up to 30 when the caller asks for it.
  */
 add_filter(
 	'http_request_args',
-	static function ( $args ) {
+	static function ( $args, $url = '' ) {
 		// File downloads (plugin/theme/core packages stream to disk) and manual updates keep their own timeout.
 		if ( ! empty( $args['stream'] ) || ! empty( $args['filename'] ) || psb_http_breaker_user_action() ) {
 			return $args;
 		}
-		if ( empty( $args['timeout'] ) || $args['timeout'] > 8 ) {
-			$args['timeout'] = 8;
+		$max = preg_match( '#/bot[^/]+/send(Photo|Document)$#', (string) $url ) ? 30 : 8;
+		if ( empty( $args['timeout'] ) || $args['timeout'] > $max ) {
+			$args['timeout'] = empty( $args['timeout'] ) ? 8 : $max;
 		}
 		return $args;
 	},
-	99
+	99,
+	2
 );
 
 /**

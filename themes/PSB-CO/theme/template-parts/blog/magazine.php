@@ -151,7 +151,7 @@ if ( $psb_rest || ! have_posts() || $psb_paged < (int) $wp_query->max_num_pages 
 			<script>
 			(function(){var b=document.querySelector('[data-load-more]');if(!b||!window.fetch||!window.DOMParser)return;var pg=document.querySelector('[data-pagination]');if(pg)pg.hidden=true;b.hidden=false;
 			b.addEventListener('click',function(){var url=b.getAttribute('data-load-more');b.disabled=true;b.textContent='در حال بارگذاری…';
-			fetch(url,{credentials:'same-origin'}).then(function(r){return r.text();}).then(function(t){var d=new DOMParser().parseFromString(t,'text/html'),g=d.querySelector('[data-post-grid]'),grid=document.querySelector('[data-post-grid]');if(g&&grid){Array.prototype.slice.call(g.children).forEach(function(c){c.querySelectorAll('img[loading="eager"]').forEach(function(i){i.loading='lazy';});grid.appendChild(c);});}
+			fetch(url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(t){var d=new DOMParser().parseFromString(t,'text/html'),g=d.querySelector('[data-post-grid]'),grid=document.querySelector('[data-post-grid]');if(!g||!grid)throw new Error('grid');Array.prototype.slice.call(g.children).forEach(function(c){c.querySelectorAll('img[loading="eager"]').forEach(function(i){i.loading='lazy';});grid.appendChild(c);});
 			var nb=d.querySelector('[data-load-more]');if(nb){b.setAttribute('data-load-more',nb.getAttribute('data-load-more'));b.disabled=false;b.textContent='مقالات بیشتر';}else{b.parentNode.remove();}
 			}).catch(function(){window.location.href=url;});});})();
 			</script>

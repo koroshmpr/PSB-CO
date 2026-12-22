@@ -70,11 +70,12 @@ If `rfq.min.js` is missing, or `SCRIPT_DEBUG` is on, the readable `rfq.js` is lo
    - honeypot `website`
    - time-trap (minimum seconds since the token was issued)
    - token max age of 12 h, single use (a second submit with the same token returns the same code)
-   - per-IP rate limit
+   - per-IP rate limit: `psb_rfq_rate()`, a fixed window that starts at the first hit (later hits don't extend it)
    - optional math challenge
    - full validation that mirrors the JS
 4. The request is saved first. Then notifications are sent **after** the HTTP response has been flushed (`fastcgi_finish_request` / `litespeed_finish_request`). If neither exists, a single WP-Cron event is spawned. A post-meta lock prevents double sending.
-   - Every HTTP call has a timeout of 8 s at most.
+   - Every HTTP call has a timeout of 8 s at most, except `sendDocument` / `sendPhoto` to Bale and Telegram: 30 s.
+   - Tracking codes come from `psb_rfq_next_seq()` (one atomic SQL step), so two requests at once never share a code. Careers codes use it too.
    - Each channel's result is logged in `_psb_rfq_log` and shown in the box «وضعیت ارسال اعلان‌ها», with «ارسال مجدد» per channel or for all channels.
 
 **nginx:** `.htaccess` is ignored there, so add this to the server block:

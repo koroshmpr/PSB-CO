@@ -15,7 +15,7 @@ while ( have_posts() ) :
 		array(
 			'type'       => 'confirmation',
 			'eyebrow'    => 'تأییدیه و وندورلیست',
-			'meta'       => array( $psb_d['issuer'], $psb_d['number'] ? psb_fa_num( $psb_d['number'] ) : '' ),
+			'meta'       => array( $psb_d['issuer'], $psb_d['number'] ? psb_code_num( $psb_d['number'] ) : '' ),
 			'rows'       => $psb_d['rows'],
 			'doc'        => $psb_d['doc'],
 			'doc_label'  => 'نامه تأییدیه',

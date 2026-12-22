@@ -8492,6 +8492,9 @@ html.vt-back::view-transition-new(main) {
 .flex-grow {
   flex-grow: 1;
 }
+.grow {
+  flex-grow: 1;
+}
 .grow-0 {
   flex-grow: 0;
 }

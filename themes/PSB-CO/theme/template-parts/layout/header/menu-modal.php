@@ -107,6 +107,7 @@ $psb_phone = psb_primary_phone();
 						<?php endif; ?>
 					</li>
 				<?php endforeach; ?>
+			</ul>
 		</nav>
 
 		<div class="drawer-foot">
@@ -127,7 +128,6 @@ $psb_phone = psb_primary_phone();
 					<a class="btn btn-secondary btn-block" href="<?php echo esc_url( $psb_wa ); ?>" target="_blank" rel="noopener"><?php get_template_part( 'template-parts/svg/socials/whatsapp', null, array( 'size' => 16 ) ); ?>واتساپ</a>
 				<?php endif; ?>
 			</div>
-		</div>
 		</div>
 	</div>
 </div>

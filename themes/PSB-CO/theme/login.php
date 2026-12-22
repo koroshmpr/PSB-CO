@@ -97,6 +97,7 @@ get_header();
                         <span x-show="!isLoading">ورود</span><span x-show="isLoading">در حال بررسی...</span>
                     </button>
                     <div class="mt-5 flex flex-col gap-3 text-center">
+                        <a href="<?php echo esc_url( psb_lost_password_url() ); ?>" class="text-sm text-gray-600 hover:text-primary transition font-medium">رمز عبور را فراموش کرده‌اید؟</a>
                         <button @click="step = 5; errorMessage = ''" class="text-sm text-blue-600 hover:text-blue-800 transition font-medium">حساب کاربری ندارید؟ ثبت‌نام کنید</button>
                         <button @click="step = 1; errorMessage = ''" class="text-sm text-gray-500 hover:text-gray-800 transition">بازگشت به ورود با پیامک</button>
                     </div>
@@ -247,56 +248,65 @@ get_header();
                     }
                 },
 
-                 async sendRequest(action, data) {
+                // ارقام فارسی و عربی → لاتین، بدون فاصله و خط تیره
+                digits: v => String(v || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''),
+
+                async sendRequest(action, data) {
+                    if (this.isLoading) return null; // یک درخواست در هر لحظه (دوبار زدن دکمه، Enter)
                     this.isLoading = true;
                     this.errorMessage = '';
                     const formData = new FormData();
                     formData.append('action', action);
-                    let nonce = (typeof jsData !== 'undefined' && jsData.nonce) ? jsData.nonce : '';
-                    if (typeof window.psbFreshNonce === 'function') nonce = await window.psbFreshNonce(nonce);
-                    if (nonce) formData.append('security', nonce);
                     for (const key in data) formData.append(key, data[key]);
 
                     try {
+                        let nonce = (typeof jsData !== 'undefined' && jsData.nonce) ? jsData.nonce : '';
+                        if (typeof window.psbFreshNonce === 'function') nonce = await window.psbFreshNonce(nonce);
+                        if (nonce) formData.append('security', nonce);
                         const response = await fetch(this.ajaxUrl, { method: 'POST', body: formData });
                         const result = await response.json();
-                        this.isLoading = false;
-                        return result;
+                        // پس از موفقیت‌هایی که صفحه عوض می‌شود دکمه بسته می‌ماند تا دوباره فرستاده نشود
+                        this.isLoading = !!(result && result.success && result.data && /logged_in/.test(result.data.action || ''));
+                        return result && typeof result === 'object' ? result : { success: false, data: {} };
                     } catch (error) {
                         this.isLoading = false;
-                        this.errorMessage = 'خطای ارتباط با سرور';
-                        return { success: false };
+                        return { success: false, data: { message: 'خطای ارتباط با سرور' } };
                     }
                 },
 
                 async sendOtp() {
+                    if (this.isLoading || (this.step === 2 && this.timer > 0)) return;
+                    this.phone = this.digits(this.phone);
                     if (!this.phone.match(/^09\d{9}$/)) {
                         this.errorMessage = 'شماره موبایل نامعتبر است.';
                         return;
                     }
                     const res = await this.sendRequest('kavenegar_send_otp', { phone: this.phone });
+                    if (!res) return;
                     if (res.success) {
                         this.step = 2;
                         this.otp = '';
                         const countdown = (res.data && res.data.timer) ? parseInt(res.data.timer) : 60;
                         this.startTimer(countdown);
                     } else {
-                        this.errorMessage = res.data.message || 'خطا در ارسال کد';
+                        this.errorMessage = (res.data && res.data.message) || 'خطا در ارسال کد';
                     }
                 },
 
                 async verifyOtp() {
+                    this.otp = this.digits(this.otp);
                     if (this.otp.length < 4) return;
                     const res = await this.sendRequest('kavenegar_verify_otp', { phone: this.phone, otp: this.otp });
+                    if (!res) return;
                     if (res.success) {
                         clearInterval(this.intervalId);
                         if (res.data.action === 'logged_in') {
-                            window.location.href = '/my-account';
+                            window.location.href = <?php echo wp_json_encode( psb_account_url() ); ?>;
                         } else if (res.data.action === 'needs_registration') {
                             this.step = 3;
                         }
                     } else {
-                        this.errorMessage = res.data.message || 'کد وارد شده اشتباه است';
+                        this.errorMessage = (res.data && res.data.message) || 'کد وارد شده اشتباه است';
                     }
                 },
 
@@ -312,10 +322,11 @@ get_header();
                         username: this.username,
                         email: this.email
                     });
+                    if (!res) return;
                     if (res.success) {
-                        window.location.href = '/my-account';
+                        window.location.href = <?php echo wp_json_encode( psb_account_url() ); ?>;
                     } else {
-                        this.errorMessage = res.data.message || 'خطا در ثبت‌نام';
+                        this.errorMessage = (res.data && res.data.message) || 'خطا در ثبت‌نام';
                     }
                 },
 
@@ -328,10 +339,11 @@ get_header();
                         username: this.loginUsername,
                         password: this.loginPassword
                     });
+                    if (!res) return;
                     if (res.success) {
-                        window.location.href = '/my-account';
+                        window.location.href = <?php echo wp_json_encode( psb_account_url() ); ?>;
                     } else {
-                        this.errorMessage = res.data.message || 'اطلاعات ورود اشتباه است.';
+                        this.errorMessage = (res.data && res.data.message) || 'اطلاعات ورود اشتباه است.';
                     }
                 },
 
@@ -341,12 +353,13 @@ get_header();
                         return;
                     }
 
+                    this.regPhone = this.digits(this.regPhone);
                     if (!this.regPhone.match(/^09\d{9}$/)) {
                         this.errorMessage = 'شماره موبایل نامعتبر است.';
                         return;
                     }
 
-                    if (this.passwordScore < 2) {
+                    if (this.regPassword.length < 8 || this.passwordScore < 2) {
                         this.errorMessage = 'رمز عبور شما بسیار ضعیف است. لطفاً از ترکیب قوی‌تری استفاده کنید.';
                         return;
                     }
@@ -358,11 +371,12 @@ get_header();
                         password: this.regPassword,
                         phone: this.regPhone // نام متغیر در سمت چپ باید phone باشد
                     });
+                    if (!res) return;
 
                     if (res.success) {
-                        window.location.href = '/my-account';
+                        window.location.href = <?php echo wp_json_encode( psb_account_url() ); ?>;
                     } else {
-                        this.errorMessage = res.data.message || 'خطا در ثبت‌نام.';
+                        this.errorMessage = (res.data && res.data.message) || 'خطا در ثبت‌نام.';
                     }
                 }
             }))

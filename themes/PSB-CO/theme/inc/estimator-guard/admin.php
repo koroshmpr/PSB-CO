@@ -72,15 +72,20 @@ function psb_eg_form( $action, $fields = array(), $class = 'psb-eg-f' ) {
 function psb_eg_device_row( $d, $users, $pending = false ) {
 	$on    = 'active' === $d['status'] && psb_eg_online( $d );
 	$state = $pending ? psb_ui_pill( 'در انتظار تأیید', 'warn' ) : psb_ui_pill( $on ? 'آنلاین' : psb_eg_status_label( $d['status'] ), $on ? 'ok' : ( 'active' === $d['status'] ? '' : 'bad' ) );
-	$who   = $pending ? $d['claimed'] : psb_eg_user_name( $d['user'] );
+	$no    = 'rejected' === $d['status'];
+	$who   = $pending || $no ? $d['claimed'] : psb_eg_user_name( $d['user'] );
 	$meta  = array_filter( array( $d['platform'], $d['version'] ? 'v' . $d['version'] : '', $d['last_ip'] ) );
 	echo '<div class="psb-eg-dev' . ( $on ? ' is-on' : '' ) . '"><div class="psb-eg-dev-main">';
 	echo '<div class="psb-eg-dev-head"><i class="psb-ui-dot' . ( $on ? ' is-ok' : ( $pending ? ' is-warn' : '' ) ) . '"></i><b>' . esc_html( $d['name'] ) . '</b>' . $state . '</div>'; // phpcs:ignore
-	echo '<div class="psb-eg-dev-sub">' . esc_html( ( $pending ? 'نام واردشده: ' : '' ) . $who ) . ' · ' . esc_html( $pending ? 'درخواست ' . psb_eg_ago( $d['created'] ) : 'آخرین خبر ' . psb_eg_ago( $d['last_seen'] ) ) . ( $on && $d['project'] ? ' · پروژه: <b>' . esc_html( $d['project'] ) . '</b>' : '' ) . '</div>';
+	echo '<div class="psb-eg-dev-sub">' . esc_html( ( $pending || $no ? 'نام واردشده: ' : '' ) . $who ) . ' · ' . esc_html( $pending ? 'درخواست ' . psb_eg_ago( $d['created'] ) : 'آخرین خبر ' . psb_eg_ago( $d['last_seen'] ) ) . ( $on && $d['project'] ? ' · پروژه: <b>' . esc_html( $d['project'] ) . '</b>' : '' ) . '</div>';
 	echo '<div class="psb-eg-dev-meta" dir="ltr">' . esc_html( implode( ' · ', $meta ) ) . '</div></div><div class="psb-eg-dev-act">';
-	if ( $pending ) {
+	if ( $pending || $no ) {
 		echo psb_eg_form( 'approve', array( 'device' => $d['id'] ) ) . '<select name="user">' . psb_eg_user_options( $users, '', '<option value="new">کاربر تازه: ' . esc_html( $d['claimed'] ) . '</option>' ) . '</select> <button class="button button-primary">تأیید</button></form>'; // phpcs:ignore
-		echo psb_eg_btn( 'reject', 'رد', array( 'device' => $d['id'] ) ); // phpcs:ignore
+		if ( $no ) {
+			echo psb_eg_btn( 'pending', 'برگرداندن به انتظار', array( 'device' => $d['id'] ) ) . psb_eg_btn( 'delete', 'حذف', array( 'device' => $d['id'] ), 'button-link psb-eg-del', 'دستگاه از فهرست حذف شود؟ اگر برنامه روی آن دوباره باز شود، درخواست تازه می‌فرستد.' ); // phpcs:ignore
+		} else {
+			echo psb_eg_btn( 'reject', 'رد', array( 'device' => $d['id'] ) ); // phpcs:ignore
+		}
 	} else {
 		echo psb_eg_form( 'rename', array( 'device' => $d['id'] ) ) . '<input class="psb-eg-in" name="name" value="' . esc_attr( $d['name'] ) . '" aria-label="اسم دستگاه"> <button class="button">ذخیرهٔ اسم</button></form>'; // phpcs:ignore
 		if ( count( $users ) > 1 ) {
@@ -145,6 +150,7 @@ function psb_eg_admin_page() {
 	$online  = array_filter( $devices, static function ( $d ) { return 'active' === $d['status'] && psb_eg_online( $d ); } );
 	$active  = array_filter( $devices, static function ( $d ) { return 'active' === $d['status']; } );
 	$listed  = array_filter( $devices, static function ( $d ) { return ! in_array( $d['status'], array( 'pending', 'rejected' ), true ); } );
+	$no      = array_filter( $devices, static function ( $d ) { return 'rejected' === $d['status']; } );
 	$today   = psb_eg_activity();
 	$bots    = array_filter( array_keys( PSB_EG_CHANNELS ), 'psb_eg_bot_cfg' );
 	$admins  = array_filter( psb_eg_admins(), static function ( $u ) { return array_filter( (array) $u['chats'] ); } );
@@ -235,6 +241,13 @@ function psb_eg_admin_page() {
 				psb_eg_device_row( $d, $users );
 			}
 			psb_ui_card_close();
+			if ( $no ) {
+				psb_ui_card_open( '', 'درخواست‌های ردشده', 'اگر دستگاهی به‌اشتباه رد شده است، همین‌جا تأییدش کنید یا آن را به فهرست انتظار برگردانید. دستگاه حذف‌شده با باز شدن دوبارهٔ برنامه درخواست تازه می‌فرستد.', 'eg-rejected', psb_ui_pill( psb_eg_fa( count( $no ) ) ) );
+				foreach ( $no as $d ) {
+					psb_eg_device_row( $d, $users );
+				}
+				psb_ui_card_close();
+			}
 			break;
 
 		case 'users':
@@ -302,7 +315,7 @@ function psb_eg_admin_page() {
 			} else {
 				echo '<div class="psb-eg-log"><table class="psb-ui-tbl">';
 				foreach ( $log as $e ) {
-					echo '<tr><td style="white-space:nowrap;width:1%" class="muted">' . esc_html( psb_eg_ago( $e['t'] ) ) . '</td><td>' . ( 'forged' === $e['kind'] ? psb_ui_pill( 'جعلی', 'bad' ) . ' ' : '' ) . esc_html( $e['text'] ) . '</td></tr>'; // phpcs:ignore
+					echo '<tr><td style="white-space:nowrap;width:1%" class="muted">' . esc_html( psb_eg_ago( $e['t'] ) ) . '</td><td>' . ( 'forged' === $e['kind'] ? psb_ui_pill( 'رد شد', 'bad' ) . ' ' : '' ) . esc_html( $e['text'] ) . '</td></tr>'; // phpcs:ignore
 				}
 				echo '</table></div>';
 			}

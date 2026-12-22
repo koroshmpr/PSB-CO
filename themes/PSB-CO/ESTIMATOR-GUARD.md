@@ -11,7 +11,7 @@ The website is the access server for the company's local estimating app (`psb-es
 
 The mode can be switched in three places:
 - the dashboard: «استعلام‌ها ← امنیت برنامه برآورد ← روشن و خاموش»;
-- the bot: «وضعیت», then a confirmation;
+- the bot: «وضعیت», then a confirmation. A linked admin can also turn the system back on this way while it is off;
 - **the emergency switch**: `define( 'PSB_EST_GUARD_DISABLE', true );` in `wp-config.php`. It wins over everything and works even when the dashboard won't open.
 
 Nothing has to be deleted to stop the system.
@@ -24,14 +24,16 @@ Nothing has to be deleted to stop the system.
 | `license.php` | Ed25519 keypair (libsodium) and signed licenses `b64url(json).b64url(sig)`. |
 | `bot.php` | Bale and Telegram: an own bot per channel (option `psb_eg_bots`, recommended) or the RFQ bot when empty (the Telegram relay always comes from `psb_rfq_channels`): approve/reject buttons, commands, chat linking, webhook or getUpdates polling. |
 | `rest.php` | The app's endpoints and the bot webhook. |
-| `report.php` | Daily report (hourly cron; sent once a day at or after `report_hour`). |
+| `report.php` | Daily report (hourly cron; sent once a day at or after `report_hour`). The day is marked done only after a successful send; otherwise it is retried, at most 6 times (`psb_eg_report_try`). Text: totals, then each user, computer, time and projects; refused connections are named by computer with what they mean. |
 | `actions.php` | `psb_eg_do()`: the management actions shared by the dashboard and the mobile panel. |
 | `admin.php` | Dashboard page (admin-ui kit) in tabs (`?tab=`): نمای کلی, دستگاه‌ها, کاربران و بات, گزارش کار, رویدادها, تنظیمات. Each settings card is saved on its own (`settings` + `part` general / report / bots). |
 | `panel.php` | Mobile panel `/panel/estimator/` (admins only): `GET`/`POST psb-panel/v1/guard`. It offers the same actions except settings, bot tokens and keys. The screen is `guardScreen()` in `theme/pwa/src/panel.js`, with tabs کلی / دستگاه‌ها / کاربران / گزارش. |
 
 **Options:**
 - `psb_eg_settings`, `psb_eg_users`, `psb_eg_devices`, `psb_eg_activity` (90 days), `psb_eg_log` (500 entries);
-- `psb_eg_bots` (own bot tokens), `psb_eg_keys` (holds the private key, so it never leaves the site), `psb_eg_offsets`, `psb_eg_seen_chats`, `psb_eg_report_day`.
+- `psb_eg_bots` (own bot tokens), `psb_eg_keys` (holds the private key, so it never leaves the site), `psb_eg_offsets`, `psb_eg_seen_chats`, `psb_eg_report_day`, `psb_eg_report_try`.
+
+**Changing them:** always through `psb_eg_change( $name, $callback )`. It takes a DB lock, reads the option fresh, writes it and releases the lock. Never send HTTP inside the callback.
 
 ## App API
 Every route is under `psb/v1/estimator/guard/` and needs the same key as `psb/v1/estimator/*` (`X-PSB-Key`).
@@ -55,7 +57,9 @@ Every route is under `psb/v1/estimator/guard/` and needs the same key as `psb/v1
 **Limits:**
 - each user may have at most `max_devices` active devices (default 3);
 - at most 200 devices in total;
-- each IP is rate-limited.
+- in 10 minutes, 60 calls per device and 1200 per IP (a whole office shares one IP).
+
+A `redeem` code is used up only when the approval succeeds.
 
 ## Bot
 **Users:** the dashboard creates them, with the role `admin` or `user`.
@@ -63,7 +67,7 @@ Every route is under `psb/v1/estimator/guard/` and needs the same key as `psb/v1
 **Linking a chat:** «کد اتصال» makes an 8-character code that lasts 2 days. The user sends it to the bot, as plain text or `/start CODE`. Only private chats are answered; the RFQ sales groups and channels are ignored.
 
 **Admins:** every admin gets every request; the first answer wins. The other admins' messages are then edited to show «تأیید شد توسط …». The commands are:
-- «دستگاه‌ها»: list the devices, with rename, cut-off and reconnect buttons;
+- «دستگاه‌ها»: list the devices, with rename, cut-off and reconnect buttons; a rejected device has «بررسی دوباره» (also in the dashboard and the panel);
 - «گزارش امروز»: today's report;
 - «کد ورود»: make a sign-in code for a user;
 - «وضعیت»: switch the mode.

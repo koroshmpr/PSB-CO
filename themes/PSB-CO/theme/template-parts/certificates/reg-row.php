@@ -37,7 +37,7 @@ if ( 'type-test' === $psb_type ) {
 	$psb_logo = get_post_thumbnail_id( $psb_id );
 	$psb_tile = $psb_logo ? psb_image( $psb_logo, 'thumbnail', array( 'alt' => $psb_d['issuer'] ? 'نشان ' . $psb_d['issuer'] : '', 'sizes' => '56px' ) ) : psb_icon( 'award', 'size-6 text-slate-500' );
 	if ( $psb_d['number'] ) {
-		$psb_meta[] = '<span>' . esc_html( psb_fa_num( $psb_d['number'] ) ) . '</span>';
+		$psb_meta[] = '<span>' . psb_lat( psb_code_num( $psb_d['number'] ) ) . '</span>';
 	}
 	if ( $psb_d['scope'] ) {
 		$psb_scope  = wp_trim_words( $psb_d['scope'], 14, '…' );

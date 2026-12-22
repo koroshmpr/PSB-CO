@@ -244,6 +244,11 @@ function psb_letter_meta_box( $post ) {
 			'order'       => 'ASC',
 		)
 	) : array();
+	// Keep the saved project selectable when the list above does not hold it.
+	$linked = (int) $v( 'project' ) ? get_post( (int) $v( 'project' ) ) : null;
+	if ( $linked && ! in_array( $linked->ID, wp_list_pluck( $projects, 'ID' ), true ) ) {
+		$projects[] = $linked;
+	}
 	$pdf_id   = (int) $v( 'pdf' );
 	$pdf_url  = $pdf_id ? wp_get_attachment_url( $pdf_id ) : '';
 	?>
@@ -270,6 +275,8 @@ function psb_letter_meta_box( $post ) {
 			<button type="button" class="button-link-delete" id="psb_letter_pdf_clear" <?php echo $pdf_id ? '' : 'hidden'; ?>>حذف</button>
 			<div class="desc" id="psb_letter_pdf_name"><?php echo $pdf_url ? esc_html( basename( $pdf_url ) ) : 'فایلی انتخاب نشده است'; ?></div>
 		</div>
+		<div class="full"><label for="psb_letter_number">شماره و تاریخ نامه (همان‌طور که روی نامه آمده)</label><input type="text" id="psb_letter_number" name="psb_letter[number]" value="<?php echo esc_attr( $v( 'number' ) ); ?>"></div>
+		<div class="full"><label for="psb_letter_scope">موضوع و دامنه</label><textarea id="psb_letter_scope" name="psb_letter[scope]" rows="2"><?php echo esc_textarea( $v( 'scope' ) ); ?></textarea></div>
 		<div class="full"><label for="psb_letter_quote">جمله منتخب (یک یا دو جمله از متن نامه، روی کارت‌ها نمایش داده می‌شود)</label><textarea id="psb_letter_quote" name="psb_letter[quote]" rows="3"><?php echo esc_textarea( $v( 'quote' ) ); ?></textarea><div class="desc">عین عبارت نامه را وارد کنید؛ متن ساختگی یا بازنویسی‌شده ننویسید.</div></div>
 	</div>
 	<script>
@@ -304,16 +311,22 @@ add_action(
 			'signer'      => 'sanitize_text_field',
 			'signer_role' => 'sanitize_text_field',
 			'date'        => 'sanitize_text_field',
+			'number'      => 'sanitize_text_field',
+			'scope'       => 'sanitize_textarea_field',
 			'quote'       => 'sanitize_textarea_field',
 			'project'     => 'absint',
 			'pdf'         => 'absint',
 		);
 		foreach ( $fields as $key => $cb ) {
-			$value = isset( $in[ $key ] ) ? call_user_func( $cb, $in[ $key ] ) : '';
-			if ( 'pdf' === $key && $value && 'application/pdf' !== get_post_mime_type( $value ) ) {
+			if ( ! isset( $in[ $key ] ) ) {
+				continue; // not posted: leave the saved value.
+			}
+			$value = call_user_func( $cb, $in[ $key ] );
+			$same  = (string) $value === (string) get_post_meta( $post_id, '_psb_letter_' . $key, true );
+			if ( 'pdf' === $key && $value && ! $same && 'application/pdf' !== get_post_mime_type( $value ) ) {
 				$value = '';
 			}
-			if ( 'project' === $key && $value && 'portfolio' !== get_post_type( $value ) ) {
+			if ( 'project' === $key && $value && ! $same && 'portfolio' !== get_post_type( $value ) ) {
 				$value = '';
 			}
 			if ( '' === $value || 0 === $value ) {
@@ -321,75 +334,6 @@ add_action(
 			} else {
 				update_post_meta( $post_id, '_psb_letter_' . $key, $value );
 			}
-		}
-	}
-);
-
-/* -------------------------------------------------------------------------
- * Meta box «مشخصات نامه» (the fields above are protected meta, so they need their own box).
- * ---------------------------------------------------------------------- */
-
-/** Field key => label, textarea? */
-function psb_letter_meta_fields() {
-	return array(
-		'_psb_letter_org'         => array( 'کارفرما / سازمان', false ),
-		'_psb_letter_scope'       => array( 'موضوع و دامنه', true ),
-		'_psb_letter_number'      => array( 'شماره و تاریخ نامه (همان‌طور که روی نامه آمده)', false ),
-		'_psb_letter_date'        => array( 'تاریخ نامه (مثلاً ۱۴۰۳/۰۶/۱۲)', false ),
-		'_psb_letter_signer'      => array( 'امضاکننده (اختیاری)', false ),
-		'_psb_letter_signer_role' => array( 'سمت امضاکننده (اختیاری)', false ),
-		'_psb_letter_quote'       => array( 'جمله شاخص برای کارت‌ها (۱ تا ۲ جمله)', true ),
-		'_psb_letter_project'     => array( 'شناسه پروژه مرتبط (ID نمونه‌کار، اختیاری)', false ),
-		'_psb_letter_pdf'         => array( 'شناسه فایل PDF در رسانه (اختیاری؛ تصویر نامه = تصویر شاخص)', false ),
-	);
-}
-
-add_action(
-	'add_meta_boxes_customer_letter',
-	function () {
-		add_meta_box(
-			'psb_letter_meta',
-			'مشخصات نامه',
-			function ( $post ) {
-				wp_nonce_field( 'psb_letter_meta', 'psb_letter_meta_nonce' );
-				echo '<div dir="rtl" style="display:grid;gap:12px">';
-				foreach ( psb_letter_meta_fields() as $key => $f ) {
-					$v  = (string) get_post_meta( $post->ID, $key, true );
-					$id = esc_attr( ltrim( $key, '_' ) );
-					echo '<p style="margin:0"><label for="' . $id . '" style="display:block;font-weight:600;margin-bottom:4px">' . esc_html( $f[0] ) . '</label>';
-					echo $f[1]
-						? '<textarea id="' . $id . '" name="' . esc_attr( $key ) . '" rows="2" style="width:100%">' . esc_textarea( $v ) . '</textarea>'
-						: '<input id="' . $id . '" type="text" name="' . esc_attr( $key ) . '" value="' . esc_attr( $v ) . '" style="width:100%">';
-					echo '</p>';
-				}
-				echo '</div>';
-			},
-			'customer_letter',
-			'normal',
-			'high'
-		);
-	}
-);
-
-add_action(
-	'save_post_customer_letter',
-	function ( $post_id ) {
-		if ( ! isset( $_POST['psb_letter_meta_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['psb_letter_meta_nonce'] ) ), 'psb_letter_meta' ) ) {
-			return;
-		}
-		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || ! current_user_can( 'edit_post', $post_id ) ) {
-			return;
-		}
-		foreach ( psb_letter_meta_fields() as $key => $f ) {
-			if ( ! isset( $_POST[ $key ] ) ) {
-				continue;
-			}
-			$raw = wp_unslash( $_POST[ $key ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-			$v   = $f[1] ? sanitize_textarea_field( $raw ) : sanitize_text_field( $raw );
-			if ( in_array( $key, array( '_psb_letter_project', '_psb_letter_pdf' ), true ) ) {
-				$v = absint( $v ) ?: '';
-			}
-			'' === $v ? delete_post_meta( $post_id, $key ) : update_post_meta( $post_id, $key, $v );
 		}
 	}
 );

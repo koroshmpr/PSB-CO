@@ -556,7 +556,8 @@ function psb_pr_lat( $text ) {
 
 /**
  * Owner policy (2026-11-26): projects for military/defence/aerospace/security bodies, prisons and
- * nuclear sites must never appear on the site. Used by the importer to drop such rows.
+ * nuclear sites must never appear on the site. The importer drops such rows and psb_pr_build_dataset() leaves them
+ * out of the public data. Spelling does not matter: half-space, no-break or double space, Arabic letters and digits.
  */
 function psb_pr_is_restricted( $text ) {
 	$t = str_replace( array( 'ي', 'ك' ), array( 'ی', 'ک' ), (string) $text );
@@ -564,8 +565,15 @@ function psb_pr_is_restricted( $text ) {
 		'psb_pr_restricted_words',
 		array( 'هوافضا', 'هوا فضا', 'صنایع دفاع', 'وزارت دفاع', 'دفاعی', 'سپاه', 'پادگان', 'ارتش', 'نزاجا', 'یا مهدی', 'سپاهان لایه', 'سپاهان مسیل', 'الغدیر', 'جولائی', 'جولایی', 'شهید درویش', 'هلکوپتر', 'هلیکوپتر', 'هواپیماسازی', 'هواپیما سازی', 'پایگاه هشتم', 'پایگاه شکاری', 'ندامتگاه', 'زندان', 'انرژی اتمی', 'هسته‌ای', 'هسته ای', 'شهید باقری', 'فجر 3', 'فجر ۳', 'نیروی هوائی', 'نیروی هوایی', 'نظامی', 'موشک', 'مهمات', 'پهنا', 'قرارگاه', 'بسیج', 'انتظامی', 'ناجا' )
 	);
+	$spaced  = psb_pr_key_spaced( $text ); // half-space and punctuation → one space
+	$compact = psb_pr_key( $text );        // no space at all
 	foreach ( $words as $w ) {
-		if ( '' !== $w && false !== mb_strpos( $t, $w ) ) {
+		if ( '' === $w ) {
+			continue;
+		}
+		$ws = psb_pr_key_spaced( $w );
+		if ( false !== mb_strpos( $t, $w ) || ( '' !== $ws && false !== strpos( $spaced, $ws ) )
+			|| ( false !== strpos( $ws, ' ' ) && false !== strpos( $compact, psb_pr_key( $w ) ) ) ) {
 			return true;
 		}
 	}

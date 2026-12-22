@@ -196,7 +196,7 @@ get_template_part(
 /* Tabs, «مشاهده همه» and page numbers swap only the results area (fetch + history), with the plain links as fallback. */
 (function () {
 	if (!window.fetch || !window.DOMParser || !history.pushState) return;
-	var busy = 0;
+	var busy = 0, here = location.pathname + location.search;
 	function region() { return document.querySelector('[data-sr-region]'); }
 	function load(url, push) {
 		var r = region(), my = ++busy;
@@ -211,7 +211,7 @@ get_template_part(
 			});
 			r.replaceWith(next);
 			document.title = doc.title;
-			if (push) history.pushState({ sr: 1 }, '', url);
+			if (push) { history.pushState({ sr: 1 }, '', url); here = location.pathname + location.search; }
 			var tab = next.querySelector('.search-tabs--page [aria-current="page"]');
 			if (tab) { tab.focus({ preventScroll: true }); tab.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 			var top = next.getBoundingClientRect().top, head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 72;
@@ -224,7 +224,12 @@ get_template_part(
 		e.preventDefault();
 		load(a.href, true);
 	});
-	window.addEventListener('popstate', function () { load(location.href, false); });
+	window.addEventListener('popstate', function () {
+		var now = location.pathname + location.search;
+		if (now === here) return; // only the #fragment changed (skip link)
+		here = now;
+		load(location.href, false);
+	});
 })();
 </script>
 <?php

@@ -408,15 +408,15 @@ function psb_rfq_store( $data ) {
 	$summary = psb_rfq_items_summary( $data['items'] );
 	$data['code'] = $code;
 
-	$post_id = wp_insert_post(
-		array(
+	$post_id = wp_insert_post( // these WP functions unslash what they get: wp_slash() keeps a typed backslash.
+		wp_slash( array(
 			'post_type'    => PSB_RFQ_CPT,
 			'post_status'  => 'publish',
 			'post_title'   => wp_strip_all_tags( $name . ( $company ? ' — ' . $company : '' ) ),
 			// Search index: admin search hits code / mobile / name / company / city.
 			'post_excerpt' => implode( ' ', array_filter( array( $code, isset( $c['mobile'] ) ? $c['mobile'] : '', $name, $company, $city, isset( $c['email'] ) ? $c['email'] : '', isset( $data['project']['name'] ) ? $data['project']['name'] : '', $summary ) ) ),
 			'post_content' => '',
-		),
+		) ),
 		true
 	);
 	if ( is_wp_error( $post_id ) ) {
@@ -425,12 +425,12 @@ function psb_rfq_store( $data ) {
 	update_post_meta( $post_id, '_psb_rfq_code', $code );
 	update_post_meta( $post_id, '_psb_rfq_status', 'new' );
 	update_post_meta( $post_id, '_psb_rfq_mode', $data['mode'] );
-	update_post_meta( $post_id, '_psb_rfq_data', $data );
-	update_post_meta( $post_id, '_psb_rfq_files', $data['files'] );
-	update_post_meta( $post_id, '_psb_rfq_name', $name );
+	update_post_meta( $post_id, '_psb_rfq_data', wp_slash( $data ) );
+	update_post_meta( $post_id, '_psb_rfq_files', wp_slash( $data['files'] ) );
+	update_post_meta( $post_id, '_psb_rfq_name', wp_slash( $name ) );
 	update_post_meta( $post_id, '_psb_rfq_mobile', isset( $c['mobile'] ) ? $c['mobile'] : '' );
-	update_post_meta( $post_id, '_psb_rfq_company', $company );
-	update_post_meta( $post_id, '_psb_rfq_city', $city );
+	update_post_meta( $post_id, '_psb_rfq_company', wp_slash( $company ) );
+	update_post_meta( $post_id, '_psb_rfq_city', wp_slash( $city ) );
 	foreach ( array_unique( wp_list_pluck( $data['items'], 'type' ) ) as $t ) {
 		add_post_meta( $post_id, '_psb_rfq_type', $t );
 	}

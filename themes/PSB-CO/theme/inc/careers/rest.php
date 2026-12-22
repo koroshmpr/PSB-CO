@@ -140,7 +140,7 @@ function psb_jobs_validate( $p, $has_file ) {
 			$link = 'https://' . $link;
 		}
 		$link = esc_url_raw( mb_substr( $link, 0, 300 ), array( 'http', 'https' ) );
-		if ( ! $link || ! wp_http_validate_url( $link ) ) {
+		if ( ! psb_jobs_link_ok( $link ) ) {
 			return $err( 'لینک واردشده معتبر نیست.', 'link' );
 		}
 	}
@@ -306,21 +306,34 @@ function psb_jobs_rest_apply( WP_REST_Request $request ) {
 	return new WP_REST_Response( psb_jobs_success_payload( $post_id ), 201 );
 }
 
+/**
+ * Is this a well-formed public web address? Syntax only: the link is shown to HR, never fetched by the site, so a slow
+ * or failing DNS server must not refuse it (wp_http_validate_url() resolves the host).
+ */
+function psb_jobs_link_ok( $link ) {
+	// Not wp_parse_url(): it can damage a Persian host name. «user@host» does not match the host pattern.
+	if ( ! preg_match( '#^https?://([^/?\#]+)#i', (string) $link, $m ) ) {
+		return false;
+	}
+	$host = preg_replace( '/:\d{1,5}$/', '', $m[1] );
+	return strlen( $host ) <= 253 && (bool) preg_match( '/^(?:[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}_-]{0,61}[\p{L}\p{N}\p{M}])?\.)+\p{L}[\p{L}\p{N}\p{M}-]{1,62}$/u', $host );
+}
+
 /** Insert the application + meta. */
 function psb_jobs_store( $data ) {
 	$code = psb_jobs_next_code();
 	$f    = $data['fields'];
 	$data['code'] = $code;
 
-	$post_id = wp_insert_post(
-		array(
+	$post_id = wp_insert_post( // these WP functions unslash what they get: wp_slash() keeps a typed backslash.
+		wp_slash( array(
 			'post_type'    => PSB_JOB_APP,
 			'post_status'  => 'publish',
 			'post_title'   => wp_strip_all_tags( $f['name'] . ( $data['position'] ? ' — ' . $data['position'] : '' ) ),
 			// Admin search index: code / mobile / name / position / city / email.
 			'post_excerpt' => implode( ' ', array_filter( array( $code, $f['mobile'], $f['name'], $data['position'], $f['city'], $f['email'], $f['major'] ) ) ),
 			'post_content' => '',
-		),
+		) ),
 		true
 	);
 	if ( is_wp_error( $post_id ) ) {
@@ -328,8 +341,8 @@ function psb_jobs_store( $data ) {
 	}
 	update_post_meta( $post_id, '_psb_job_app_code', $code );
 	update_post_meta( $post_id, '_psb_job_app_status', 'new' );
-	update_post_meta( $post_id, '_psb_job_app_data', $data );
-	update_post_meta( $post_id, '_psb_job_app_files', $data['files'] );
+	update_post_meta( $post_id, '_psb_job_app_data', wp_slash( $data ) );
+	update_post_meta( $post_id, '_psb_job_app_files', wp_slash( $data['files'] ) );
 	update_post_meta( $post_id, '_psb_job_app_job', (int) $data['job'] );
 	update_post_meta( $post_id, '_psb_job_app_term', (int) $data['term'] );
 	update_post_meta( $post_id, '_psb_job_app_mobile', $f['mobile'] );

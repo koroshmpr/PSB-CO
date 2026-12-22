@@ -116,6 +116,14 @@ function psb_pr_build_dataset() {
 	$typedef = psb_pr_types();
 	$rows    = array();
 	foreach ( $ids as $id ) {
+		// Last gate of the owner's policy, whatever way the record came in (import, manual entry, quick edit).
+		$all = array( get_post_field( 'post_title', $id, 'raw' ) );
+		foreach ( array( 'client', 'city', 'scope', 'public_title', 'note' ) as $f ) {
+			$all[] = (string) get_post_meta( $id, $m[ $f ], true );
+		}
+		if ( array_filter( $all, 'psb_pr_is_restricted' ) ) {
+			continue;
+		}
 		$terms  = get_the_terms( $id, PSB_PR_TAX );
 		$sector = 'other';
 		if ( $terms && ! is_wp_error( $terms ) ) {

@@ -629,10 +629,10 @@ function psb_cat_icon( $term ) {
 /**
  * Wrap Latin codes with digits (IEC 61439-2, IP54, Form 4, 4000 A?) inside an HTML fragment in .lat,
  * touching text nodes only (never tags, attributes, script/style/code/pre). Peyda FaNum would otherwise
- * render «IEC ۶۱۴۳۹». Tokens must contain a Latin letter; bare numbers stay Persian.
+ * render «IEC ۶۱۴۳۹». Tokens must contain a Latin letter; bare numbers stay Persian. Entities (&sup2;) are left alone.
  */
 function psb_lat_content( $html ) {
-	$parts = preg_split( '/(<[^>]+>)/u', (string) $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+	$parts = preg_split( '/(<[^>]+>|&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);)/u', (string) $html, -1, PREG_SPLIT_DELIM_CAPTURE );
 	if ( ! $parts ) {
 		return (string) $html;
 	}
@@ -649,11 +649,11 @@ function psb_lat_content( $html ) {
 			}
 			continue;
 		}
-		if ( $skip ) {
+		if ( $skip || 1 === $i % 2 ) { // odd parts are the delimiters: tags (handled above) and entities.
 			continue;
 		}
 		$parts[ $i ] = preg_replace_callback(
-			'/(?<![\p{L}\d])((?:[A-Za-z]+[\-\/.]?\s?)?[A-Za-z]*\d+[A-Za-z0-9.\-\/]*(?:\s?(?:kV|kA|A|V|Hz))?)(?![\p{L}\d])/u',
+			'/(?<![\p{L}\d])((?:[A-Za-z]+[\-\/.]?\s?)?[A-Za-z]*\d+[A-Za-z0-9.\-\/]*(?::\d+[A-Za-z0-9.\-\/]*)*(?:\s?(?:[kK]V|[kK]A|A|V|Hz))?)(?![\p{L}\d])/u',
 			function ( $m ) {
 				return preg_match( '/[A-Za-z]/', $m[1] ) ? '<span class="lat">' . $m[1] . '</span>' : $m[1];
 			},

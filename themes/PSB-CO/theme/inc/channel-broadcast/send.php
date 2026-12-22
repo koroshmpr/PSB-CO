@@ -41,12 +41,24 @@ function psb_bc_bot_photo( $net, $cfg, $fields, $path ) {
 		psb_rfq_bot_base( $net, $cfg ) . '/bot' . $cfg['token'] . '/sendPhoto',
 		array(
 			'method'  => 'POST',
-			'timeout' => 20,
+			'timeout' => 30, // allowed by inc/stability.php for uploads only.
 			'headers' => array_merge( array( 'Content-Type' => 'multipart/form-data; boundary=' . $boundary ), psb_rfq_relay_headers( $cfg ) ),
 			'body'    => $body,
 		),
 		array( $cfg['token'], isset( $cfg['relay_secret'] ) ? $cfg['relay_secret'] : '' )
 	);
+}
+
+/**
+ * Did a failed call perhaps arrive all the same? The connection was made but no answer came (timeout or cut while
+ * sending / waiting, or a gateway timeout of the relay). DNS / connect errors and refusals by the API are certain.
+ */
+function psb_bc_maybe_sent( $r ) {
+	if ( $r[0] ) {
+		return false;
+	}
+	$code = (int) ( $r[3] ?? 0 );
+	return $code ? in_array( $code, array( 408, 504, 524 ), true ) : (bool) preg_match( '/operation timed out|curl error (52|55|56)\b/i', (string) $r[1] );
 }
 
 /** Message id from a Bot API result. */
@@ -60,7 +72,7 @@ function psb_bc_mid( $r ) {
  * @param int    $post_id Post.
  * @param string $net     telegram | bale.
  * @param string $chat    Chat id / @username.
- * @return array( ok, msg, mid )
+ * @return array( ok, msg, mid, maybe ) maybe = no answer to the photo upload: it may be in the channel already.
  */
 function psb_bc_send_post_to( $post_id, $net, $chat ) {
 	$cfg = psb_bc_bot_cfg( $net );
@@ -89,7 +101,7 @@ function psb_bc_send_post_to( $post_id, $net, $chat ) {
 				unset( $fields['parse_mode'] );
 			}
 			$r = psb_bc_bot_photo( $net, $cfg, $fields, $file['path'] );
-			if ( ! $r[0] && preg_match( '/button|url|markup|keyboard/i', $r[1] ) ) {
+			if ( ! $r[0] && ! empty( $r[3] ) && preg_match( '/button|url|markup|keyboard/i', $r[1] ) ) { // $r[3]: an answer of the API; «cURL error …» is not about the buttons.
 				unset( $fields['reply_markup'] );
 				$r = psb_bc_bot_photo( $net, $cfg, $fields, $file['path'] );
 				if ( $r[0] ) {
@@ -103,6 +115,10 @@ function psb_bc_send_post_to( $post_id, $net, $chat ) {
 			}
 			if ( $file['temp'] ) {
 				wp_delete_file( $file['path'] );
+			}
+			if ( psb_bc_maybe_sent( $r ) ) { // a text post now could be the second one in the channel.
+				psb_rfq_reset_breaker( psb_rfq_bot_base( $net, $cfg ) );
+				return array( false, 'پاسخی از سرور بات نرسید (' . $r[1] . ')؛ ممکن است مطلب در کانال منتشر شده باشد. کانال را ببینید و فقط در صورت نبودن مطلب، دوباره ارسال کنید.', 0, true );
 			}
 			if ( ! $r[0] ) {
 				$notes[] = 'ارسال تصویر ناموفق بود (' . $r[1] . ')؛ متن بدون تصویر ارسال شد';
@@ -124,7 +140,7 @@ function psb_bc_send_post_to( $post_id, $net, $chat ) {
 			unset( $params['parse_mode'] );
 		}
 		$r = psb_rfq_bot_call( $net, $cfg, 'sendMessage', $params );
-		if ( ! $r[0] && preg_match( '/button|url|markup|keyboard/i', $r[1] ) ) {
+		if ( ! $r[0] && ! empty( $r[3] ) && preg_match( '/button|url|markup|keyboard/i', $r[1] ) ) {
 			unset( $params['reply_markup'] );
 			$r = psb_rfq_bot_call( $net, $cfg, 'sendMessage', $params );
 			if ( $r[0] ) {
@@ -191,8 +207,8 @@ function psb_bc_dispatch( $post_id, $only = null, $force = false ) {
 	}
 	$channels = $only ? array_filter( array( psb_bc_channel( $only ) ) ) : psb_bc_active_channels();
 	foreach ( $channels as $c ) {
-		if ( ! $force && ! empty( $log[ $c['id'] ]['ok'] ) ) {
-			continue;
+		if ( ! $force && ( ! empty( $log[ $c['id'] ]['ok'] ) || ! empty( $log[ $c['id'] ]['maybe'] ) ) ) {
+			continue; // sent, or perhaps sent (no answer to the upload): only an editor may send it again.
 		}
 		if ( $force ) {
 			psb_rfq_reset_breaker( psb_rfq_bot_base( $c['net'], psb_bc_bot_cfg( $c['net'] ) ) );
@@ -211,6 +227,9 @@ function psb_bc_dispatch( $post_id, $only = null, $force = false ) {
 			'name' => $c['name'],
 			'net'  => $c['net'],
 		);
+		if ( ! empty( $r[3] ) ) {
+			$log[ $c['id'] ]['maybe'] = 1;
+		}
 		psb_bc_recent_add( $post_id, $c, $r );
 		if ( $r[0] ) {
 			update_option( 'psb_bc_last_sent', time(), false );
@@ -223,7 +242,7 @@ function psb_bc_dispatch( $post_id, $only = null, $force = false ) {
 	if ( ! $force && ! $only ) {
 		foreach ( $channels as $c ) {
 			$l = $log[ $c['id'] ] ?? null;
-			if ( $l && ! $l['ok'] && (int) $l['n'] < 3 && ! wp_next_scheduled( 'psb_bc_send', array( $post_id ) ) ) {
+			if ( $l && ! $l['ok'] && empty( $l['maybe'] ) && (int) $l['n'] < 3 && ! wp_next_scheduled( 'psb_bc_send', array( $post_id ) ) ) {
 				wp_schedule_single_event( psb_bc_window_slot( time() + HOUR_IN_SECONDS ), 'psb_bc_send', array( $post_id ) );
 				break;
 			}

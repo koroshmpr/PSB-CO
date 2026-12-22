@@ -76,18 +76,30 @@ add_action(
 );
 
 /**
- * Next tracking code, e.g. PSB-1405-0012 (sequence per Jalali year, atomic UPDATE).
+ * Next number of a sequence kept in an option. LAST_INSERT_ID( expr ) hands every connection the number it wrote
+ * itself, so two requests at the same moment never get the same one. Shared with the careers codes.
+ */
+function psb_rfq_next_seq( $option ) {
+	global $wpdb;
+	$bump = $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = LAST_INSERT_ID( option_value + 1 ) WHERE option_name = %s", $option );
+	if ( ! $wpdb->query( $bump ) ) { // phpcs:ignore WordPress.DB
+		// First number of the year; IGNORE: another request may have created the row a moment ago.
+		$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, '0', 'no')", $option ) ); // phpcs:ignore WordPress.DB
+		$wpdb->query( $bump ); // phpcs:ignore WordPress.DB
+	}
+	$seq = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' ); // phpcs:ignore WordPress.DB
+	wp_cache_delete( $option, 'options' );
+	return max( 1, $seq );
+}
+
+/**
+ * Next tracking code, e.g. PSB-1405-0012 (sequence per Jalali year).
  */
 function psb_rfq_next_code() {
-	global $wpdb;
 	$year   = psb_rfq_jyear();
-	$option = 'psb_rfq_seq_' . $year;
-	add_option( $option, '0', '', 'no' );
-	$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = option_value + 1 WHERE option_name = %s", $option ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	$seq = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $option ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	wp_cache_delete( $option, 'options' );
+	$seq    = psb_rfq_next_seq( 'psb_rfq_seq_' . $year );
 	$prefix = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) psb_rfq_opt( 'prefix', 'PSB' ) ) );
-	return ( $prefix ? $prefix : 'PSB' ) . '-' . $year . '-' . str_pad( (string) max( 1, $seq ), 4, '0', STR_PAD_LEFT );
+	return ( $prefix ? $prefix : 'PSB' ) . '-' . $year . '-' . str_pad( (string) $seq, 4, '0', STR_PAD_LEFT );
 }
 
 /** Structured data of a request (as stored at submit time). */

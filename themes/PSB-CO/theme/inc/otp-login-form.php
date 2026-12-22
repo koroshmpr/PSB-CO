@@ -9,23 +9,123 @@
 function psb_otp_digits( $v ) {
 	return preg_replace( '/\D+/', '', strtr( (string) $v, array( '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9' ) ) );
 }
+
+/** Hits of a counter in its current window (transient array( t => window start, n => hits )). */
+function psb_otp_hits( $key ) {
+	$rec = get_transient( $key );
+	return is_array( $rec ) ? (int) $rec['n'] : (int) $rec;
+}
+
+/** Count one hit. The window runs from the first hit; later hits do not prolong it. */
+function psb_otp_hit( $key, $window ) {
+	$now = time();
+	$rec = get_transient( $key );
+	if ( ! is_array( $rec ) || $now - $rec['t'] >= $window ) {
+		$rec = array( 't' => $now, 'n' => is_array( $rec ) ? 0 : (int) $rec );
+	}
+	++$rec['n'];
+	set_transient( $key, $rec, max( 1, $rec['t'] + $window - $now ) );
+	return $rec['n'];
+}
+
+/** Visitor IP as a key part. */
+function psb_otp_ip_key() {
+	return md5( isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '' );
+}
+
+/** One POST field, unslashed, always a string. */
+function psb_otp_post( $k ) {
+	return isset( $_POST[ $k ] ) && is_scalar( $_POST[ $k ] ) ? (string) wp_unslash( $_POST[ $k ] ) : ''; // phpcs:ignore WordPress.Security -- nonce checked and value cleaned by the handlers
+}
+
+/**
+ * The account an SMS code signs in to, or 0. `psb_login_phone` is written only after a correct code, so nobody can put
+ * another person's number on their own account. Older accounts: billing_phone with is_phone_verified = 1 (when exactly
+ * one has it). A number that was only typed (registration, address form) never matches.
+ */
+function psb_otp_find_user( $phone ) {
+	$ids = get_users( array( 'meta_key' => 'psb_login_phone', 'meta_value' => $phone, 'number' => 1, 'orderby' => 'ID', 'fields' => 'ID' ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+	if ( $ids ) {
+		return (int) $ids[0];
+	}
+	$ids = get_users(
+		array(
+			'number'     => 2,
+			'orderby'    => 'ID',
+			'fields'     => 'ID',
+			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+				array( 'key' => 'billing_phone', 'value' => $phone ),
+				array( 'key' => 'is_phone_verified', 'value' => '1' ),
+				array( 'key' => 'psb_login_phone', 'compare' => 'NOT EXISTS' ),
+			),
+		)
+	);
+	return 1 === count( $ids ) ? (int) $ids[0] : 0;
+}
+
+/** Record a number proved by SMS. The flag comes after billing_phone: changing that clears it (below). */
+function psb_otp_save_phone( $user_id, $phone ) {
+	update_user_meta( $user_id, 'billing_phone', $phone );
+	update_user_meta( $user_id, 'psb_login_phone', $phone );
+	update_user_meta( $user_id, 'is_phone_verified', '1' );
+}
+
+/** billing_phone changed (address form, profile, import): it is no longer a verified number. psb_login_phone stays. */
+function psb_otp_phone_changed( $user_id, $new ) {
+	if ( '1' === (string) get_user_meta( $user_id, 'is_phone_verified', true ) && psb_otp_digits( get_user_meta( $user_id, 'billing_phone', true ) ) !== psb_otp_digits( is_scalar( $new ) ? $new : '' ) ) {
+		update_user_meta( $user_id, 'is_phone_verified', '0' );
+	}
+}
+add_action( 'update_user_meta', static function ( $mid, $user_id, $key, $value ) {
+	if ( 'billing_phone' === $key ) {
+		psb_otp_phone_changed( $user_id, $value );
+	}
+}, 10, 4 );
+add_action( 'add_user_meta', static function ( $user_id, $key, $value ) {
+	if ( 'billing_phone' === $key ) {
+		psb_otp_phone_changed( $user_id, $value );
+	}
+}, 10, 3 );
+add_action( 'delete_user_meta', static function ( $mids, $user_id, $key ) {
+	if ( 'billing_phone' === $key ) {
+		psb_otp_phone_changed( $user_id, '' );
+	}
+}, 10, 3 );
+
+/** Sign in to an account. */
+function psb_otp_login( $user_id ) {
+	clean_user_cache( $user_id );
+	wp_clear_auth_cookie();
+	wp_set_current_user( $user_id );
+	wp_set_auth_cookie( $user_id, true, is_ssl() );
+}
+
+/** A free user name made from the wanted one (SMS accounts never need it to sign in). */
+function psb_otp_unique_username( $want ) {
+	$base = substr( sanitize_user( $want, true ), 0, 50 );
+	$base = strlen( $base ) >= 3 ? $base : 'user' . wp_rand( 1000, 9999 );
+	$name = $base;
+	for ( $i = 2; username_exists( $name ); $i++ ) {
+		$name = $base . ( $i < 20 ? $i : wp_rand( 1000, 999999 ) );
+	}
+	return $name;
+}
+
 function psb_otp_verify( $phone, $otp ) {
 	$phone = psb_otp_digits( $phone );
 	$otp   = psb_otp_digits( $otp );
 	if ( ! preg_match( '/^09\d{9}$/', $phone ) || ! preg_match( '/^\d{5}$/', $otp ) ) {
 		return false;
 	}
-	$ip     = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '';
-	$ip_key = 'otp_vfail_ip_' . md5( $ip );
-	if ( (int) get_transient( $ip_key ) >= 20 ) {
+	$ip_key = 'otp_vfail_ip_' . psb_otp_ip_key();
+	if ( psb_otp_hits( $ip_key ) >= 20 ) {
 		return false;
 	}
 	$saved = get_transient( 'otp_' . $phone );
 	if ( false === $saved || '' === (string) $saved || ! hash_equals( (string) $saved, $otp ) ) {
 		$fail_key = 'otp_vfail_' . $phone;
-		$fails    = (int) get_transient( $fail_key ) + 1;
-		set_transient( $fail_key, $fails, 10 * MINUTE_IN_SECONDS );
-		set_transient( $ip_key, (int) get_transient( $ip_key ) + 1, HOUR_IN_SECONDS );
+		$fails    = psb_otp_hit( $fail_key, 10 * MINUTE_IN_SECONDS );
+		psb_otp_hit( $ip_key, HOUR_IN_SECONDS );
 		if ( $fails >= 5 ) {
 			delete_transient( 'otp_' . $phone );
 		}
@@ -61,15 +161,14 @@ add_action('wp_ajax_kavenegar_send_otp', 'handle_kavenegar_send_otp');
 function handle_kavenegar_send_otp() {
     check_ajax_referer('my-nonce', 'security');
 
-    $phone = sanitize_text_field($_POST['phone'] ?? '');
+    $phone = psb_otp_digits(psb_otp_post('phone'));
     if (!preg_match('/^09\d{9}$/', $phone)) {
         wp_send_json_error(['message' => 'شماره معتبر نیست']);
     }
 
     // 1. IP Rate Limiting (Max 5 attempts per 10 minutes)
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-    $ip_attempts = get_transient('otp_ip_attempts_' . $ip) ?: 0;
-    if ($ip_attempts >= 5) {
+    $ip_key = 'otp_ip_attempts_' . psb_otp_ip_key();
+    if (psb_otp_hits($ip_key) >= 5) {
         wp_send_json_error(['message' => 'تعداد درخواست‌های شما از این آی‌پی بیش از حد مجاز است. لطفاً ۱۰ دقیقه دیگر دوباره تلاش کنید.']);
     }
 
@@ -79,7 +178,11 @@ function handle_kavenegar_send_otp() {
         wp_send_json_error(['message' => 'لطفاً پس از اتمام زمان تایمر (یک دقیقه) دوباره تلاش کنید.']);
     }
 
-    $otp = wp_rand(10000, 99999);
+    // Limits are recorded before the request: a gateway that does not answer must not allow endless tries.
+    psb_otp_hit($ip_key, 10 * MINUTE_IN_SECONDS);
+    set_transient('otp_sent_time_' . $phone, true, 60);
+
+    $otp = random_int(10000, 99999);
     set_transient('otp_' . $phone, $otp, 3 * MINUTE_IN_SECONDS);
 
     // Get Kavenegar credentials securely from constants or ACF Option page
@@ -93,16 +196,22 @@ function handle_kavenegar_send_otp() {
         $template = 'YOUR_TEMPLATE_NAME'; // fallback placeholder
     }
 
-    $url = "https://api.kavenegar.com/v1/{$api_key}/verify/lookup.json?receptor={$phone}&token={$otp}&template={$template}";
+    $url = 'https://api.kavenegar.com/v1/' . rawurlencode($api_key) . '/verify/lookup.json?receptor=' . $phone . '&token=' . $otp . '&template=' . rawurlencode($template);
 
     $response = wp_remote_get($url);
     if (is_wp_error($response)) {
-        wp_send_json_error(['message' => 'خطا در ارتباط با کاوه‌نگار']);
+        // The code stays valid: after a timeout the SMS may still arrive.
+        wp_send_json_error(['message' => 'ارتباط با سامانه پیامک برقرار نشد. لطفاً یک دقیقه دیگر دوباره تلاش کنید.']);
     }
-
-    // Set rate-limiting transients
-    set_transient('otp_sent_time_' . $phone, true, 60);
-    set_transient('otp_ip_attempts_' . $ip, $ip_attempts + 1, 10 * MINUTE_IN_SECONDS);
+    $code = (int) wp_remote_retrieve_response_code($response);
+    $body = json_decode((string) wp_remote_retrieve_body($response), true);
+    $status = (int) ($body['return']['status'] ?? $code);
+    if (200 !== $code || 200 !== $status) { // refused: wrong key, no credit, unknown template …
+        delete_transient('otp_' . $phone);
+        delete_transient('otp_sent_time_' . $phone);
+        error_log('PSB OTP: Kavenegar refused the SMS (HTTP ' . $code . ', status ' . $status . ')'); // phpcs:ignore
+        wp_send_json_error(['message' => 'ارسال پیامک انجام نشد. لطفاً کمی بعد دوباره تلاش کنید یا با رمز عبور وارد شوید.']);
+    }
 
     wp_send_json_success(['message' => 'کد ارسال شد', 'timer' => 60]);
 }
@@ -112,33 +221,24 @@ add_action('wp_ajax_nopriv_kavenegar_verify_otp', 'handle_kavenegar_verify_otp')
 function handle_kavenegar_verify_otp() {
     check_ajax_referer('my-nonce', 'security');
 
-    $phone = psb_otp_digits($_POST['phone'] ?? '');
-    $otp = sanitize_text_field($_POST['otp'] ?? '');
+    $phone = psb_otp_digits(psb_otp_post('phone'));
+    $otp = psb_otp_digits(psb_otp_post('otp'));
 
     if (!psb_otp_verify($phone, $otp)) {
         wp_send_json_error(['message' => 'کد تأیید اشتباه است یا منقضی شده.']);
     }
 
-    $users = get_users([
-        'meta_key' => 'billing_phone',
-        'meta_value' => $phone,
-        'number' => 1
-    ]);
+    $user_id = psb_otp_find_user($phone);
 
-    if (!empty($users)) {
+    if ($user_id) {
         // کاربر وجود دارد -> لاگین
-        $user_id = $users[0]->ID;
         if (user_can($user_id, 'manage_options')) {
             wp_send_json_error(['message' => 'ورود پیامکی برای حساب مدیر فعال نیست؛ لطفاً با نام کاربری و رمز وارد شوید.']);
         }
 
-        // **جدید: چون کاربر با OTP وارد شده، شماره‌اش قطعا تأیید شده است**
-        update_user_meta($user_id, 'is_phone_verified', '1');
-
-        clean_user_cache($user_id);
-        wp_clear_auth_cookie();
-        wp_set_current_user($user_id);
-        wp_set_auth_cookie($user_id, true);
+        // شماره با کد پیامکی ثابت شد؛ از این پس ورود پیامکی فقط با همین فیلد انجام می‌شود.
+        update_user_meta($user_id, 'psb_login_phone', $phone);
+        psb_otp_login($user_id);
 
         delete_transient('otp_' . $phone);
         wp_send_json_success(['action' => 'logged_in']);
@@ -152,22 +252,35 @@ add_action('wp_ajax_nopriv_kavenegar_register_user', 'handle_kavenegar_register_
 function handle_kavenegar_register_user() {
     check_ajax_referer('my-nonce', 'security');
 
-    $phone = psb_otp_digits($_POST['phone'] ?? '');
-    $otp = sanitize_text_field($_POST['otp'] ?? '');
+    $phone = psb_otp_digits(psb_otp_post('phone'));
+    $otp = psb_otp_digits(psb_otp_post('otp'));
 
     if (!psb_otp_verify($phone, $otp)) {
         wp_send_json_error(['message' => 'نشست شما منقضی شده است. لطفاً دوباره تلاش کنید.']);
     }
 
-    $name = sanitize_text_field($_POST['name']);
-    $username = sanitize_user($_POST['username']);
-    $email = sanitize_email($_POST['email']);
-
-    if (username_exists($username) || email_exists($email)) {
-        wp_send_json_error(['message' => 'نام کاربری یا ایمیل از قبل وجود دارد.']);
+    $user_id = psb_otp_find_user($phone); // registered a moment ago (double press, second tab)
+    if ($user_id) {
+        if (user_can($user_id, 'manage_options')) {
+            wp_send_json_error(['message' => 'ورود پیامکی برای حساب مدیر فعال نیست؛ لطفاً با نام کاربری و رمز وارد شوید.']);
+        }
+        psb_otp_login($user_id);
+        delete_transient('otp_' . $phone);
+        wp_send_json_success(['action' => 'logged_in']);
     }
 
-    $random_password = wp_generate_password(12, false);
+    $name = sanitize_text_field(psb_otp_post('name'));
+    $email = sanitize_email(psb_otp_post('email'));
+
+    if ('' === $name || !is_email($email)) {
+        wp_send_json_error(['message' => 'نام و ایمیل معتبر را وارد کنید.']);
+    }
+    if (email_exists($email)) {
+        wp_send_json_error(['message' => 'با این ایمیل حسابی ثبت شده است. با رمز عبور وارد شوید و شماره موبایل را در «جزئیات حساب» تأیید کنید، یا ایمیل دیگری بنویسید.']);
+    }
+
+    $username = psb_otp_unique_username(psb_otp_post('username'));
+    $random_password = wp_generate_password(24);
     $user_id = wp_create_user($username, $random_password, $email);
 
     if (is_wp_error($user_id)) {
@@ -177,19 +290,13 @@ function handle_kavenegar_register_user() {
     $role = class_exists('WooCommerce') ? 'customer' : 'subscriber';
     wp_update_user(['ID' => $user_id, 'display_name' => $name, 'first_name' => $name, 'role' => $role]);
 
-    update_user_meta($user_id, 'billing_phone', $phone);
     update_user_meta($user_id, 'shipping_phone', $phone);
     update_user_meta($user_id, 'billing_first_name', $name);
     update_user_meta($user_id, 'shipping_first_name', $name);
     update_user_meta($user_id, 'billing_email', $email);
+    psb_otp_save_phone($user_id, $phone);
 
-    // **جدید: ثبت وضعیت تأیید شده**
-    update_user_meta($user_id, 'is_phone_verified', '1');
-
-    clean_user_cache($user_id);
-    wp_clear_auth_cookie();
-    wp_set_current_user($user_id);
-    wp_set_auth_cookie($user_id, true);
+    psb_otp_login($user_id);
 
     delete_transient('otp_' . $phone);
     wp_send_json_success(['action' => 'registered_and_logged_in']);
@@ -204,15 +311,35 @@ add_action('wp_ajax_nopriv_classic_login', 'handle_classic_login');
 function handle_classic_login() {
     check_ajax_referer('my-nonce', 'security');
 
-    $username = sanitize_text_field($_POST['username']);
-    $password = $_POST['password'];
+    $username = sanitize_text_field(psb_otp_post('username'));
+    $password = psb_otp_post('password');
+    $wrong = ['message' => 'نام کاربری یا رمز عبور اشتباه است.'];
 
-    $creds = ['user_login' => $username, 'user_password' => $password, 'remember' => true];
-    $user = wp_signon($creds, false);
+    $account = get_user_by('login', $username) ?: get_user_by('email', $username);
 
-    if (is_wp_error($user)) {
-        wp_send_json_error(['message' => 'نام کاربری یا رمز عبور اشتباه است.']);
+    // Failed tries in 15 minutes: 10 per account (user name and e-mail count together), 60 per IP (an office shares one).
+    $ip_key = 'psb_login_ip_' . psb_otp_ip_key();
+    $user_key = 'psb_login_user_' . md5($account ? 'id' . $account->ID : strtolower($username));
+    if (psb_otp_hits($ip_key) >= 60 || psb_otp_hits($user_key) >= 10) {
+        wp_send_json_error(['message' => 'تعداد تلاش‌های ناموفق زیاد است. لطفاً ۱۵ دقیقه دیگر دوباره تلاش کنید یا رمز عبور را بازیابی کنید.']);
     }
+
+    // Administrators sign in on their own page; the answer is the same as for a wrong password.
+    $user = null;
+    if ($account && !user_can($account, 'manage_options')) {
+        // Until 1405-10 this form stored passwords with ' " \ slashed: accept that once and store the real one.
+        if ($password !== wp_slash($password) && !wp_check_password($password, $account->user_pass, $account->ID) && wp_check_password(wp_slash($password), $account->user_pass, $account->ID)) {
+            wp_set_password($password, $account->ID);
+        }
+        $user = wp_signon(['user_login' => $account->user_login, 'user_password' => $password, 'remember' => true], is_ssl());
+    }
+
+    if (!$user || is_wp_error($user)) {
+        psb_otp_hit($ip_key, 15 * MINUTE_IN_SECONDS);
+        psb_otp_hit($user_key, 15 * MINUTE_IN_SECONDS);
+        wp_send_json_error($wrong);
+    }
+    delete_transient($user_key);
     wp_send_json_success(['action' => 'logged_in']);
 }
 
@@ -221,23 +348,40 @@ add_action('wp_ajax_nopriv_classic_register', 'handle_classic_register');
 function handle_classic_register() {
     check_ajax_referer('my-nonce', 'security');
 
-    $name = sanitize_text_field($_POST['name']);
-    $username = sanitize_user($_POST['username']);
-    $email = sanitize_email($_POST['email']);
-    $password = $_POST['password'];
-    $phone = sanitize_text_field($_POST['phone']);
+    $name = sanitize_text_field(psb_otp_post('name'));
+    $username = sanitize_user(psb_otp_post('username'), true);
+    $email = sanitize_email(psb_otp_post('email'));
+    $password = psb_otp_post('password');
+    $phone = psb_otp_digits(psb_otp_post('phone'));
 
+    if ('' === $name) {
+        wp_send_json_error(['message' => 'نام و نام خانوادگی را وارد کنید.']);
+    }
+    if (strlen($username) < 3 || !validate_username($username)) {
+        wp_send_json_error(['message' => 'نام کاربری باید دست‌کم ۳ حرف انگلیسی یا عدد باشد.']);
+    }
+    if (!is_email($email)) {
+        wp_send_json_error(['message' => 'ایمیل معتبر نیست.']);
+    }
+    if (mb_strlen($password) < 8 || strtolower($password) === strtolower($username)) {
+        wp_send_json_error(['message' => 'رمز عبور باید دست‌کم ۸ نویسه و متفاوت با نام کاربری باشد.']);
+    }
     if (!preg_match('/^09\d{9}$/', $phone)) {
         wp_send_json_error(['message' => 'شماره موبایل نامعتبر است.']);
     }
 
-    $existing_users_with_phone = get_users(['meta_key' => 'billing_phone', 'meta_value' => $phone, 'number' => 1]);
-    if (!empty($existing_users_with_phone)) {
-        wp_send_json_error(['message' => 'این شماره موبایل قبلاً در سیستم ثبت شده است.']);
+    // Only a number proved by SMS belongs to an account; one that was just typed must not block its real owner.
+    if (psb_otp_find_user($phone)) {
+        wp_send_json_error(['message' => 'این شماره موبایل قبلاً در سیستم ثبت شده است. با پیامک وارد شوید.']);
     }
 
     if (username_exists($username) || email_exists($email)) {
         wp_send_json_error(['message' => 'نام کاربری یا ایمیل از قبل وجود دارد.']);
+    }
+
+    $ip_key = 'psb_reg_ip_' . psb_otp_ip_key();
+    if (psb_otp_hits($ip_key) >= 10) {
+        wp_send_json_error(['message' => 'تعداد ثبت‌نام از این اتصال زیاد است. لطفاً یک ساعت دیگر دوباره تلاش کنید.']);
     }
 
     $user_id = wp_create_user($username, $password, $email);
@@ -256,11 +400,9 @@ function handle_classic_register() {
 
     // **جدید: ثبت وضعیت تأیید نشده چون فقط تایپ شده است**
     update_user_meta($user_id, 'is_phone_verified', '0');
+    psb_otp_hit($ip_key, HOUR_IN_SECONDS);
 
-    clean_user_cache($user_id);
-    wp_clear_auth_cookie();
-    wp_set_current_user($user_id);
-    wp_set_auth_cookie($user_id, true);
+    psb_otp_login($user_id);
 
     wp_send_json_success(['action' => 'registered_and_logged_in']);
 }
@@ -288,7 +430,7 @@ function show_phone_data_in_users_table($val, $column_name, $user_id) {
             ? '<span style="color:green; font-weight:bold; font-size:11px;">(تأیید شده)</span>'
             : '<span style="color:red; font-weight:bold; font-size:11px;">(تأیید نشده)</span>';
 
-        return $phone . ' ' . $badge;
+        return esc_html($phone) . ' ' . $badge;
     }
     return $val;
 }
@@ -305,29 +447,22 @@ function handle_update_user_phone_with_otp() {
         wp_send_json_error(['message' => 'لطفاً ابتدا وارد حساب خود شوید.']);
     }
 
-    $phone = psb_otp_digits($_POST['phone'] ?? '');
-    $otp = sanitize_text_field($_POST['otp'] ?? '');
+    $phone = psb_otp_digits(psb_otp_post('phone'));
+    $otp = psb_otp_digits(psb_otp_post('otp'));
 
     if (!psb_otp_verify($phone, $otp)) {
         wp_send_json_error(['message' => 'کد تأیید اشتباه است یا منقضی شده.']);
     }
 
     $current_user_id = get_current_user_id();
-    $existing_users = get_users([
-        'meta_key' => 'billing_phone',
-        'meta_value' => $phone,
-        'exclude' => [$current_user_id]
-    ]);
+    $owner = psb_otp_find_user($phone);
 
-    if (!empty($existing_users)) {
+    if ($owner && $owner !== $current_user_id) {
         wp_send_json_error(['message' => 'این شماره توسط کاربر دیگری ثبت شده است.']);
     }
 
-    update_user_meta($current_user_id, 'billing_phone', $phone);
     update_user_meta($current_user_id, 'shipping_phone', $phone);
-
-    // **جدید: ثبت شماره به عنوان تأیید شده پس از ویرایش موفق**
-    update_user_meta($current_user_id, 'is_phone_verified', '1');
+    psb_otp_save_phone($current_user_id, $phone);
     delete_transient('otp_' . $phone);
 
     wp_send_json_success(['message' => 'شماره موبایل با موفقیت به‌روزرسانی و تأیید شد.']);
@@ -425,7 +560,11 @@ function render_otp_phone_updater_in_my_account() {
                     this.message = '';
                 },
 
+                digits: v => String(v || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''),
+
                 async sendUpdateOtp() {
+                    if (this.isLoading) return;
+                    this.newPhone = this.digits(this.newPhone);
                     if (!this.newPhone.match(/^09\d{9}$/)) {
                         this.isError = true;
                         this.message = 'شماره موبایل نامعتبر است.';
@@ -462,6 +601,8 @@ function render_otp_phone_updater_in_my_account() {
                 },
 
                 async verifyUpdateOtp() {
+                    if (this.isLoading) return;
+                    this.otp = this.digits(this.otp);
                     if (this.otp.length < 4) return;
                     this.isLoading = true;
                     this.message = '';
@@ -503,6 +644,17 @@ function render_otp_phone_updater_in_my_account() {
 // قوانین ریدایرکت برای صفحه ورود اختصاصی
 // ==========================================
 
+/** نشانی «حساب کاربری»؛ اگر برگهٔ آن در سایت نباشد (یا منتشر نشده باشد) صفحهٔ اصلی، نه صفحهٔ سفید یا ۴۰۴. */
+function psb_account_url() {
+    $id = (int) get_option('woocommerce_myaccount_page_id');
+    return $id && 'publish' === get_post_status($id) ? get_permalink($id) : home_url('/');
+}
+
+/** «فراموشی رمز»: برگهٔ بازیابی ووکامرس زیر «حساب کاربری» است؛ بدون آن برگه، صفحهٔ تماس. */
+function psb_lost_password_url() {
+    return home_url('/') === psb_account_url() ? home_url('/contact-us/') : wp_lostpassword_url();
+}
+
 add_action('template_redirect', 'custom_login_redirect_rules');
 function custom_login_redirect_rules() {
 
@@ -510,7 +662,8 @@ function custom_login_redirect_rules() {
     if (class_exists('WooCommerce')) {
 
         // ۱. اگر کاربر لاگین نکرده است و می‌خواهد صفحه حساب کاربری را ببیند -> انتقال به صفحه لاگین شما
-        if (is_account_page() && !is_user_logged_in()) {
+        // «فراموشی رمز» و پیوند بازیابی در ایمیل روی همین صفحه‌اند و باید برای مهمان باز بمانند.
+        if (is_account_page() && !is_user_logged_in() && !is_wc_endpoint_url('lost-password')) {
             wp_redirect(home_url('/login/'));
             exit;
         }
@@ -518,7 +671,7 @@ function custom_login_redirect_rules() {
         // ۲. اگر کاربر لاگین کرده است و می‌خواهد صفحه لاگین را ببیند -> انتقال به حساب کاربری
         // نکته: اگر نامک (Slug) برگه ورود شما چیزی غیر از "login" است، کلمه زیر را تغییر دهید
         if (is_page('login') && is_user_logged_in()) {
-            wp_redirect(get_permalink(get_option('woocommerce_myaccount_page_id')));
+            wp_safe_redirect(psb_account_url());
             exit;
         }
 

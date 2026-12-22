@@ -10,6 +10,9 @@
  *   psb_eg_activity  Y-m-d => device => {min, projects {name => min}, est, quote, draw, first, last}  (90 days)
  *   psb_eg_log       newest first, 500 entries: {t, kind, text}
  *
+ * Every change of these goes through psb_eg_change() (lock, fresh read, change, write): several processes work at the
+ * same time (apps, bot webhook, dashboard, cron), and a bot call can take seconds between a read and a write.
+ *
  * @package PSB-CO
  */
 
@@ -44,6 +47,40 @@ function psb_eg_put( $name, $value ) {
 	}
 }
 
+/** Forget this process's copy of an option, so the next read comes from the database. */
+function psb_eg_refresh( $name ) {
+	wp_cache_delete( $name, 'options' );
+	$none = wp_cache_get( 'notoptions', 'options' );
+	if ( is_array( $none ) && isset( $none[ $name ] ) ) {
+		unset( $none[ $name ] );
+		wp_cache_set( 'notoptions', $none, 'options' );
+	}
+}
+
+/**
+ * Read-modify-write of one option under a database lock. $fn gets the value as it is in the database now and returns
+ * the new one. Never call the bot (HTTP), psb_eg_log() or another psb_eg_change() inside $fn. If the lock is not free
+ * within 3 seconds the change is still made on a fresh read. Returns the saved value.
+ */
+function psb_eg_change( $name, callable $fn ) {
+	global $wpdb;
+	$lock = 'psb_eg_' . md5( DB_NAME . '|' . $wpdb->prefix . '|' . $name );
+	$got  = '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 3)', $lock ) ); // phpcs:ignore WordPress.DB
+	try {
+		psb_eg_refresh( $name );
+		$cur = psb_eg_get( $name );
+		$new = $fn( $cur );
+		if ( $new !== $cur ) {
+			psb_eg_put( $name, $new );
+		}
+		return $new;
+	} finally {
+		if ( $got ) {
+			$wpdb->query( $wpdb->prepare( 'DO RELEASE_LOCK(%s)', $lock ) ); // phpcs:ignore WordPress.DB
+		}
+	}
+}
+
 function psb_eg_settings() {
 	$s = array_merge( psb_eg_default_settings(), psb_eg_get( 'psb_eg_settings' ) );
 	$s['channels'] = array_merge( array( 'bale' => 0, 'telegram' => 0 ), (array) $s['channels'] );
@@ -51,12 +88,22 @@ function psb_eg_settings() {
 }
 
 function psb_eg_save_settings( $s ) {
-	psb_eg_put( 'psb_eg_settings', array_merge( psb_eg_settings(), $s ) );
+	psb_eg_change(
+		'psb_eg_settings',
+		static function ( $cur ) use ( $s ) {
+			return array_merge( psb_eg_default_settings(), $cur, $s );
+		}
+	);
+}
+
+/** Is the emergency switch in wp-config on? */
+function psb_eg_forced_off() {
+	return defined( 'PSB_EST_GUARD_DISABLE' ) && PSB_EST_GUARD_DISABLE;
 }
 
 /** off | observe | enforce — the wp-config constant wins over everything. */
 function psb_eg_mode() {
-	if ( defined( 'PSB_EST_GUARD_DISABLE' ) && PSB_EST_GUARD_DISABLE ) {
+	if ( psb_eg_forced_off() ) {
 		return 'off';
 	}
 	$m = psb_eg_settings()['mode'];
@@ -86,10 +133,6 @@ function psb_eg_users() {
 	return psb_eg_get( 'psb_eg_users' );
 }
 
-function psb_eg_save_users( $u ) {
-	psb_eg_put( 'psb_eg_users', $u );
-}
-
 function psb_eg_user( $id ) {
 	$u = psb_eg_users();
 	return $u[ $id ] ?? null;
@@ -100,23 +143,49 @@ function psb_eg_add_user( $name, $role = 'user' ) {
 	if ( '' === $name ) {
 		return '';
 	}
-	$users = psb_eg_users();
-	foreach ( $users as $u ) {
-		if ( mb_strtolower( $u['name'] ) === mb_strtolower( $name ) ) {
-			return $u['id'];
+	$id  = 'u' . substr( bin2hex( random_bytes( 6 ) ), 0, 10 );
+	$old = '';
+	psb_eg_change(
+		'psb_eg_users',
+		static function ( $users ) use ( $id, $name, $role, &$old ) {
+			foreach ( $users as $u ) {
+				if ( mb_strtolower( $u['name'] ) === mb_strtolower( $name ) ) {
+					$old = $u['id'];
+					return $users;
+				}
+			}
+			$users[ $id ] = array(
+				'id'      => $id,
+				'name'    => $name,
+				'role'    => 'admin' === $role ? 'admin' : 'user',
+				'chats'   => array( 'bale' => '', 'telegram' => '' ),
+				'created' => time(),
+			);
+			return $users;
 		}
-	}
-	$id           = 'u' . substr( bin2hex( random_bytes( 6 ) ), 0, 10 );
-	$users[ $id ] = array(
-		'id'      => $id,
-		'name'    => $name,
-		'role'    => 'admin' === $role ? 'admin' : 'user',
-		'chats'   => array( 'bale' => '', 'telegram' => '' ),
-		'created' => time(),
 	);
-	psb_eg_save_users( $users );
+	if ( '' !== $old ) {
+		return $old;
+	}
 	psb_eg_log( 'user', 'کاربر تازه: ' . $name . ( 'admin' === $role ? ' (مدیر)' : '' ) );
 	return $id;
+}
+
+/** Change one user ($fn gets and returns the user's array; null removes the user). Returns the user after the change, or null. */
+function psb_eg_update_user( $id, callable $fn ) {
+	$all = psb_eg_change(
+		'psb_eg_users',
+		static function ( $users ) use ( $id, $fn ) {
+			if ( isset( $users[ $id ] ) ) {
+				$users[ $id ] = $fn( $users[ $id ] );
+				if ( null === $users[ $id ] ) {
+					unset( $users[ $id ] );
+				}
+			}
+			return $users;
+		}
+	);
+	return $all[ $id ] ?? null;
 }
 
 function psb_eg_user_name( $id ) {
@@ -150,10 +219,6 @@ function psb_eg_devices() {
 	return psb_eg_get( 'psb_eg_devices' );
 }
 
-function psb_eg_save_devices( $d ) {
-	psb_eg_put( 'psb_eg_devices', $d );
-}
-
 function psb_eg_device( $id ) {
 	$d = psb_eg_devices();
 	return $d[ $id ] ?? null;
@@ -169,14 +234,18 @@ function psb_eg_device_by_short( $short ) {
 	return null;
 }
 
+/** Change only these fields of a device; returns the device as saved (null = no such device). */
 function psb_eg_update_device( $id, $changes ) {
-	$all = psb_eg_devices();
-	if ( ! isset( $all[ $id ] ) ) {
-		return null;
-	}
-	$all[ $id ] = array_merge( $all[ $id ], $changes );
-	psb_eg_save_devices( $all );
-	return $all[ $id ];
+	$all = psb_eg_change(
+		'psb_eg_devices',
+		static function ( $all ) use ( $id, $changes ) {
+			if ( isset( $all[ $id ] ) ) {
+				$all[ $id ] = array_merge( $all[ $id ], $changes );
+			}
+			return $all;
+		}
+	);
+	return $all[ $id ] ?? null;
 }
 
 function psb_eg_status_label( $s ) {
@@ -194,6 +263,18 @@ function psb_eg_user_devices( $uid, $status = 'active' ) {
 		static function ( $d ) use ( $uid, $status ) {
 			return $d['user'] === $uid && ( null === $status || $d['status'] === $status );
 		}
+	);
+}
+
+/** How many devices of the list $all are active for a user. */
+function psb_eg_count_active( $all, $uid ) {
+	return count(
+		array_filter(
+			$all,
+			static function ( $d ) use ( $uid ) {
+				return $d['user'] === $uid && 'active' === $d['status'];
+			}
+		)
 	);
 }
 
@@ -217,18 +298,40 @@ function psb_eg_approve( $device_id, $uid, $by, $new_name = '' ) {
 		return array( false, 'کاربر پیدا نشد.' );
 	}
 	$max = max( 1, (int) psb_eg_settings()['max_devices'] );
-	if ( count( psb_eg_user_devices( $uid ) ) >= $max ) {
+	$out = '';
+	$all = psb_eg_change( // decided on the fresh list: another admin, or a code, may have answered a moment ago.
+		'psb_eg_devices',
+		static function ( $all ) use ( $device_id, $uid, $by, $max, &$out ) {
+			if ( ! isset( $all[ $device_id ] ) ) {
+				$out = 'gone';
+			} elseif ( 'active' === $all[ $device_id ]['status'] ) {
+				$out = 'active';
+			} elseif ( psb_eg_count_active( $all, $uid ) >= $max ) {
+				$out = 'max';
+			} else {
+				$out               = 'ok';
+				$all[ $device_id ] = array_merge(
+					$all[ $device_id ],
+					array(
+						'user'        => $uid,
+						'status'      => 'active',
+						'approved_at' => time(),
+						'approved_by' => $by,
+					)
+				);
+			}
+			return $all;
+		}
+	);
+	if ( 'gone' === $out ) {
+		return array( false, 'دستگاه پیدا نشد.' );
+	}
+	if ( 'active' === $out ) {
+		return array( true, 'این دستگاه قبلاً تأیید شده بود (' . psb_eg_user_name( $all[ $device_id ]['user'] ) . ').' );
+	}
+	if ( 'max' === $out ) {
 		return array( false, psb_eg_user_name( $uid ) . ' همین حالا ' . psb_eg_fa( $max ) . ' دستگاه مجاز دارد؛ اول یکی را قطع کنید.' );
 	}
-	psb_eg_update_device(
-		$device_id,
-		array(
-			'user'        => $uid,
-			'status'      => 'active',
-			'approved_at' => time(),
-			'approved_by' => $by,
-		)
-	);
 	psb_eg_log( 'approve', 'تأیید دستگاه «' . $d['name'] . '» برای ' . psb_eg_user_name( $uid ) . ' (' . $by . ')' );
 	return array( true, 'دستگاه «' . $d['name'] . '» برای ' . psb_eg_user_name( $uid ) . ' تأیید شد.' );
 }
@@ -238,7 +341,23 @@ function psb_eg_set_status( $device_id, $status, $by ) {
 	if ( ! $d || ! in_array( $status, array( 'rejected', 'revoked', 'pending' ), true ) ) {
 		return array( false, 'دستگاه پیدا نشد.' );
 	}
-	psb_eg_update_device( $device_id, array( 'status' => $status ) );
+	$now = null; // «رد» only answers a waiting request: it never cuts off a device another admin has just approved.
+	psb_eg_change(
+		'psb_eg_devices',
+		static function ( $all ) use ( $device_id, $status, &$now ) {
+			if ( isset( $all[ $device_id ] ) ) {
+				if ( 'rejected' === $status && 'pending' !== $all[ $device_id ]['status'] ) {
+					$now = $all[ $device_id ]['status'];
+				} else {
+					$all[ $device_id ]['status'] = $status;
+				}
+			}
+			return $all;
+		}
+	);
+	if ( null !== $now ) {
+		return array( false, 'قبلاً تصمیم گرفته شده: ' . psb_eg_status_label( $now ) );
+	}
 	$verb = array( 'rejected' => 'رد درخواست', 'revoked' => 'قطع دستگاه', 'pending' => 'برگرداندن به انتظار' )[ $status ];
 	psb_eg_log( $status, $verb . ' «' . $d['name'] . '»' . ( $d['user'] ? ' از ' . psb_eg_user_name( $d['user'] ) : '' ) . ' (' . $by . ')' );
 	return array( true, $verb . ' «' . $d['name'] . '» انجام شد.' );
@@ -256,19 +375,29 @@ function psb_eg_assign_device( $device_id, $uid, $by ) {
 	if ( $d['user'] === $uid ) {
 		return array( true, 'دستگاه همین حالا برای ' . psb_eg_user_name( $uid ) . ' است.' );
 	}
-	$max = max( 1, (int) psb_eg_settings()['max_devices'] );
-	if ( 'active' === $d['status'] && count( psb_eg_user_devices( $uid ) ) >= $max ) {
+	$max  = max( 1, (int) psb_eg_settings()['max_devices'] );
+	$full = false;
+	psb_eg_change(
+		'psb_eg_devices',
+		static function ( $all ) use ( $device_id, $uid, $max, &$full ) {
+			if ( isset( $all[ $device_id ] ) ) {
+				$full = 'active' === $all[ $device_id ]['status'] && psb_eg_count_active( $all, $uid ) >= $max;
+				if ( ! $full ) {
+					$all[ $device_id ]['user'] = $uid;
+				}
+			}
+			return $all;
+		}
+	);
+	if ( $full ) {
 		return array( false, psb_eg_user_name( $uid ) . ' همین حالا ' . psb_eg_fa( $max ) . ' دستگاه مجاز دارد؛ اول یکی را قطع کنید.' );
 	}
 	$old = $d['user'];
-	psb_eg_update_device( $device_id, array( 'user' => $uid ) );
 	psb_eg_log( 'assign', 'دستگاه «' . $d['name'] . '»: ' . psb_eg_user_name( $old ) . ' ← ' . psb_eg_user_name( $uid ) . ' (' . $by . ')' );
 	$msg  = 'دستگاه «' . $d['name'] . '» به ' . psb_eg_user_name( $uid ) . ' منتقل شد.';
 	$prev = psb_eg_user( $old );
 	if ( $prev && ! psb_eg_user_devices( $old, null ) && ! array_filter( (array) $prev['chats'] ) ) {
-		$users = psb_eg_users();
-		unset( $users[ $old ] );
-		psb_eg_save_users( $users );
+		psb_eg_update_user( $old, '__return_null' );
 		psb_eg_log( 'user', 'حذف کاربر بی‌دستگاه ' . $prev['name'] );
 		$msg .= ' کاربر «' . $prev['name'] . '» که دستگاه دیگری نداشت حذف شد.';
 	}
@@ -297,28 +426,32 @@ function psb_eg_today( $ts = null ) {
  * that slept does not count), the project open now, and the counters the app sends (estimates, quotes, drawings).
  */
 function psb_eg_record( $device_id, $prev_seen, $project, $counts ) {
-	$act   = psb_eg_get( 'psb_eg_activity' );
 	$day   = psb_eg_today();
 	$gap   = $prev_seen ? time() - (int) $prev_seen : 0;
 	$limit = 2 * 60 * max( 1, (int) psb_eg_settings()['beat_min'] );
 	$min   = ( $gap > 0 && $gap <= $limit ) ? round( $gap / 60, 1 ) : 0;
-	$a     = $act[ $day ][ $device_id ] ?? array( 'min' => 0, 'projects' => array(), 'est' => 0, 'quote' => 0, 'draw' => 0, 'first' => time(), 'last' => time() );
-	$a['min'] += $min;
-	if ( '' !== $project ) {
-		$a['projects'][ $project ] = ( $a['projects'][ $project ] ?? 0 ) + $min;
-	}
-	foreach ( array( 'est', 'quote', 'draw' ) as $k ) {
-		$a[ $k ] += max( 0, min( 500, (int) ( $counts[ $k ] ?? 0 ) ) );
-	}
-	$a['last']                  = time();
-	$act[ $day ][ $device_id ] = $a;
-	$cut = psb_eg_today( time() - PSB_EG_KEEP_DAYS * DAY_IN_SECONDS );
-	foreach ( array_keys( $act ) as $k ) {
-		if ( $k < $cut ) {
-			unset( $act[ $k ] );
+	psb_eg_change(
+		'psb_eg_activity',
+		static function ( $act ) use ( $day, $device_id, $min, $project, $counts ) {
+			$a         = $act[ $day ][ $device_id ] ?? array( 'min' => 0, 'projects' => array(), 'est' => 0, 'quote' => 0, 'draw' => 0, 'first' => time(), 'last' => time() );
+			$a['min'] += $min;
+			if ( '' !== $project ) {
+				$a['projects'][ $project ] = ( $a['projects'][ $project ] ?? 0 ) + $min;
+			}
+			foreach ( array( 'est', 'quote', 'draw' ) as $k ) {
+				$a[ $k ] += max( 0, min( 500, (int) ( $counts[ $k ] ?? 0 ) ) );
+			}
+			$a['last']                 = time();
+			$act[ $day ][ $device_id ] = $a;
+			$cut                       = psb_eg_today( time() - PSB_EG_KEEP_DAYS * DAY_IN_SECONDS );
+			foreach ( array_keys( $act ) as $k ) {
+				if ( $k < $cut ) {
+					unset( $act[ $k ] );
+				}
+			}
+			return $act;
 		}
-	}
-	psb_eg_put( 'psb_eg_activity', $act );
+	);
 }
 
 function psb_eg_activity( $day = null ) {
@@ -329,9 +462,13 @@ function psb_eg_activity( $day = null ) {
 /* ---- log --------------------------------------------------------------- */
 
 function psb_eg_log( $kind, $text ) {
-	$log = psb_eg_get( 'psb_eg_log' );
-	array_unshift( $log, array( 't' => time(), 'kind' => $kind, 'text' => mb_substr( (string) $text, 0, 300 ) ) );
-	psb_eg_put( 'psb_eg_log', array_slice( $log, 0, 500 ) );
+	psb_eg_change(
+		'psb_eg_log',
+		static function ( $log ) use ( $kind, $text ) {
+			array_unshift( $log, array( 't' => time(), 'kind' => $kind, 'text' => mb_substr( (string) $text, 0, 300 ) ) );
+			return array_slice( $log, 0, 500 );
+		}
+	);
 }
 
 /* ---- small helpers ----------------------------------------------------- */

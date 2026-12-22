@@ -169,11 +169,32 @@ function psb_stats_labels() {
 	);
 }
 
-/** Add 1 to a counter. */
+/** Abuse limits per day: counted views of one visitor and of one IP (offices and mobile operators share one), new keys per kind. */
+const PSB_STATS_MAX_VISITOR = 300;
+const PSB_STATS_MAX_IP      = 5000;
+const PSB_STATS_MAX_KEYS    = array( 'p' => 3000, 'lp' => 3000, 'nf' => 1000, 'ref' => 1000 );
+
+/** Add 1 to a counter. A kind with free-text keys takes only so many different keys a day (new ones are then dropped). */
 function psb_stats_bump( $day, $kind, $k ) {
 	global $wpdb;
-	$k = mb_substr( (string) $k, 0, 190 );
+	$k   = mb_substr( (string) $k, 0, 190 );
+	$max = PSB_STATS_MAX_KEYS[ $kind ] ?? 0;
+	if ( $max ) {
+		if ( $wpdb->query( $wpdb->prepare( 'UPDATE ' . psb_stats_table() . ' SET n = n + 1 WHERE day = %s AND kind = %s AND k = %s', $day, $kind, $k ) ) ) { // phpcs:ignore
+			return;
+		}
+		if ( (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . psb_stats_table() . ' WHERE day = %s AND kind = %s', $day, $kind ) ) >= $max ) { // phpcs:ignore
+			return;
+		}
+	}
 	$wpdb->query( $wpdb->prepare( 'INSERT INTO ' . psb_stats_table() . ' (day, kind, k, n) VALUES (%s, %s, %s, 1) ON DUPLICATE KEY UPDATE n = n + 1', $day, $kind, $k ) ); // phpcs:ignore
+}
+
+/** Count one hit of a visitor / IP hash (kind «cap», removed after 2 days) and return today's number, in one query. */
+function psb_stats_cap_hit( $day, $key ) {
+	global $wpdb;
+	$new = 1 === (int) $wpdb->query( $wpdb->prepare( 'INSERT INTO ' . psb_stats_table() . " (day, kind, k, n) VALUES (%s, 'cap', %s, 1) ON DUPLICATE KEY UPDATE n = LAST_INSERT_ID(n + 1)", $day, $key ) ); // phpcs:ignore
+	return $new ? 1 : (int) $wpdb->insert_id;
 }
 
 /** REST: one page view. */
@@ -197,21 +218,18 @@ function psb_stats_hit( WP_REST_Request $req ) {
 	$ip   = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 	$hash = substr( hash_hmac( 'sha256', $day . '|' . $ip . '|' . $ua, wp_salt( 'auth' ) ), 0, 16 );
 
-	global $wpdb;
-	$new = (int) $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO ' . psb_stats_table( 'seen' ) . ' (day, h) VALUES (%s, %s)', $day, $hash ) ); // phpcs:ignore
-
-	// Abuse guard: at most 300 counted views per visitor per day.
-	$ck  = 'psb_st_' . $hash;
-	$cnt = (int) wp_cache_get( $ck, 'psb_stats' );
-	if ( $cnt > 300 ) {
+	// Abuse guard, kept in the DB (the host has no persistent object cache). The IP first: a changing user agent makes new visitors.
+	$ip_hash = 'ip' . substr( hash_hmac( 'sha256', $day . '|' . $ip, wp_salt( 'auth' ) ), 0, 16 );
+	if ( psb_stats_cap_hit( $day, $ip_hash ) > PSB_STATS_MAX_IP || psb_stats_cap_hit( $day, $hash ) > PSB_STATS_MAX_VISITOR ) {
 		return $done;
 	}
-	wp_cache_set( $ck, $cnt + 1, 'psb_stats', DAY_IN_SECONDS );
 
-	if ( ! empty( $d['nf'] ) ) {
+	if ( ! empty( $d['nf'] ) ) { // before «seen»: a visitor whose first page is a 404 still counts on the next page.
 		psb_stats_bump( $day, 'nf', $path );
 		return $done;
 	}
+	global $wpdb;
+	$new = (int) $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO ' . psb_stats_table( 'seen' ) . ' (day, h) VALUES (%s, %s)', $day, $hash ) ); // phpcs:ignore
 	psb_stats_bump( $day, 't', 'views' );
 	psb_stats_bump( $day, 'p', $path );
 	if ( $new ) {
@@ -248,6 +266,7 @@ add_action(
 	static function () {
 		global $wpdb;
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . psb_stats_table( 'seen' ) . ' WHERE day < %s', psb_stats_day( 2 ) ) ); // phpcs:ignore
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . psb_stats_table() . " WHERE kind = 'cap' AND day < %s", psb_stats_day( 2 ) ) ); // phpcs:ignore
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . psb_stats_table() . " WHERE day < %s AND kind <> 't'", psb_stats_day( 400 ) ) ); // phpcs:ignore
 	}
 );

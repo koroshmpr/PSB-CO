@@ -308,7 +308,7 @@ function psb_rfq_add_note( $post_id, $text, $system = false ) {
 		'txt' => $text,
 		'sys' => $system,
 	);
-	update_post_meta( $post_id, '_psb_rfq_notes', $notes );
+	update_post_meta( $post_id, '_psb_rfq_notes', wp_slash( $notes ) );
 }
 
 /* -------------------------------------------------------------------------

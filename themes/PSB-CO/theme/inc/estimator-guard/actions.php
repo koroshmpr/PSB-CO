@@ -42,7 +42,7 @@ function psb_eg_do( $a, $in, $who, $via ) {
 		case 'pending':
 			$d = psb_eg_device( $dev );
 			$r = psb_eg_set_status( $dev, 'reject' === $a ? 'rejected' : ( 'revoke' === $a ? 'revoked' : 'pending' ), $by );
-			if ( $r[0] && 'reject' === $a ) {
+			if ( $r[0] && 'reject' === $a && $d ) {
 				psb_eg_close_request( $d, '❌ رد شد در ' . $via . ' توسط ' . $who );
 			}
 			return array( $r[0] ? 'ok' : 'bad', $r[1] );
@@ -53,11 +53,16 @@ function psb_eg_do( $a, $in, $who, $via ) {
 			$r = psb_eg_assign_device( $dev, $uid, $by );
 			return array( $r[0] ? 'ok' : 'bad', $r[1] );
 		case 'delete':
-			$all = psb_eg_devices();
-			if ( isset( $all[ $dev ] ) ) {
-				psb_eg_log( 'delete', 'حذف دستگاه «' . $all[ $dev ]['name'] . '» (' . $by . ')' );
-				unset( $all[ $dev ] );
-				psb_eg_save_devices( $all );
+			$d = psb_eg_device( $dev );
+			if ( $d ) {
+				psb_eg_change(
+					'psb_eg_devices',
+					static function ( $all ) use ( $dev ) {
+						unset( $all[ $dev ] );
+						return $all;
+					}
+				);
+				psb_eg_log( 'delete', 'حذف دستگاه «' . $d['name'] . '» (' . $by . ')' );
 				return array( 'ok', 'دستگاه حذف شد. اگر برنامه روی آن دوباره باز شود، درخواست تازه می‌فرستد.' );
 			}
 			return array( 'bad', 'دستگاه پیدا نشد.' );
@@ -65,17 +70,21 @@ function psb_eg_do( $a, $in, $who, $via ) {
 			$id = psb_eg_add_user( $txt( 'name' ), sanitize_key( ( $in['role'] ?? 'user' ) ) );
 			return $id ? array( 'ok', 'کاربر ثبت شد. برای وصل‌کردن بات، «کد اتصال» را بزنید.' ) : array( 'bad', 'اسم را وارد کنید.' );
 		case 'role':
-			$users = psb_eg_users();
-			if ( isset( $users[ $uid ] ) ) {
-				$users[ $uid ]['role'] = 'admin' === $users[ $uid ]['role'] ? 'user' : 'admin';
-				psb_eg_save_users( $users );
-				psb_eg_log( 'user', $users[ $uid ]['name'] . ' ← ' . ( 'admin' === $users[ $uid ]['role'] ? 'مدیر' : 'کاربر' ) . ' (' . $by . ')' );
-				return array( 'ok', 'نقش ' . $users[ $uid ]['name'] . ' عوض شد.' );
+			$u = psb_eg_update_user(
+				$uid,
+				static function ( $u ) {
+					$u['role'] = 'admin' === $u['role'] ? 'user' : 'admin';
+					return $u;
+				}
+			);
+			if ( $u ) {
+				psb_eg_log( 'user', $u['name'] . ' ← ' . ( 'admin' === $u['role'] ? 'مدیر' : 'کاربر' ) . ' (' . $by . ')' );
+				return array( 'ok', 'نقش ' . $u['name'] . ' عوض شد.' );
 			}
 			return array( 'bad', 'کاربر پیدا نشد.' );
 		case 'del_user':
-			$users = psb_eg_users();
-			if ( ! isset( $users[ $uid ] ) ) {
+			$u = psb_eg_user( $uid );
+			if ( ! $u ) {
 				return array( 'bad', 'کاربر پیدا نشد.' );
 			}
 			foreach ( psb_eg_user_devices( $uid, null ) as $d ) {
@@ -83,9 +92,8 @@ function psb_eg_do( $a, $in, $who, $via ) {
 					psb_eg_set_status( $d['id'], 'revoked', $by );
 				}
 			}
-			psb_eg_log( 'user', 'حذف کاربر ' . $users[ $uid ]['name'] . ' (' . $by . ')' );
-			unset( $users[ $uid ] );
-			psb_eg_save_users( $users );
+			psb_eg_update_user( $uid, '__return_null' );
+			psb_eg_log( 'user', 'حذف کاربر ' . $u['name'] . ' (' . $by . ')' );
 			return array( 'ok', 'کاربر حذف شد و دستگاه‌هایش قطع شدند.' );
 		case 'link':
 			if ( ! psb_eg_user( $uid ) ) {
@@ -101,12 +109,16 @@ function psb_eg_do( $a, $in, $who, $via ) {
 			}
 			return array( 'ok', 'کد اتصال ' . psb_eg_user_name( $uid ) . ': ' . $code . ' (دو روز اعتبار دارد). همین کد را در بات بله یا تلگرام بفرستید.', array( 'code' => $code, 'links' => $links ) );
 		case 'unlink':
-			$users = psb_eg_users();
-			$ch    = sanitize_key( ( $in['ch'] ?? '' ) );
-			if ( isset( $users[ $uid ], PSB_EG_CHANNELS[ $ch ] ) ) {
-				$users[ $uid ]['chats'][ $ch ] = '';
-				psb_eg_save_users( $users );
-				psb_eg_log( 'link', 'قطع اتصال ' . $users[ $uid ]['name'] . ' از ' . PSB_EG_CHANNELS[ $ch ] . ' (' . $by . ')' );
+			$ch = sanitize_key( ( $in['ch'] ?? '' ) );
+			$u  = isset( PSB_EG_CHANNELS[ $ch ] ) ? psb_eg_update_user(
+				$uid,
+				static function ( $u ) use ( $ch ) {
+					$u['chats'][ $ch ] = '';
+					return $u;
+				}
+			) : null;
+			if ( $u ) {
+				psb_eg_log( 'link', 'قطع اتصال ' . $u['name'] . ' از ' . PSB_EG_CHANNELS[ $ch ] . ' (' . $by . ')' );
 				return array( 'ok', 'اتصال بات برداشته شد.' );
 			}
 			return array( 'bad', 'پیدا نشد.' );
